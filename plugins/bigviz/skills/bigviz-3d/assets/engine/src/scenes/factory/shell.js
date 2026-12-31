@@ -97,8 +97,8 @@ function rafter(g, x, z0, y0, z1, y1, d = 0.7, b = 0.25, m = STEEL()) {
   r.add(box(b, 0.022, L, m, { y: -d + 0.011 }))
   g.add(r)
 }
-/** structure that always stays: columns, rafters, runway, purlins, girts, bracing */
-function frame(g) {
+/** structure that always stays: columns, rafters, runway, girts, bracing (purlins go to `top`) */
+function frame(g, top) {
   const { x0, x1, z0, z1, eave, spans, bay } = HALL
   const m = STEEL()
   for (let x = x0; x <= x1 + 0.01; x += bay) {
@@ -137,7 +137,7 @@ function frame(g) {
     for (let k = 0; k <= 8; k++) {
       for (const [zEave, dir] of [[a, 1], [b, -1]]) {
         const z = zEave + dir * (0.3 + k * ((c - a - 0.5) / 8))
-        g.add(box(L, 0.22, 0.06, colorMat('#b6bcc0', 0.45, 0.5), { x: 0, y: roofY(z) - 0.17, z, rx: -dir * th, cast: k % 2 === 0 }))
+        top.add(box(L, 0.22, 0.06, colorMat('#b6bcc0', 0.45, 0.5), { x: 0, y: roofY(z) - 0.17, z, rx: -dir * th, cast: k % 2 === 0 }))
       }
     }
   }
@@ -360,7 +360,8 @@ export function hall({ marks = {} } = {}) {
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
-  frame(g)
+  const top = new THREE.Group() // purlins: leave with the roof sheets
+  frame(g, top)
   const lampPts = lamps(g)
   root.add(floor(marks))
   // window inner glow: daylight by day, lamp light at night (driven by the scene hooks)
@@ -390,10 +391,11 @@ export function hall({ marks = {} } = {}) {
     if (k === 'n' || k === 's') for (let u = -L / 2 + 4; u < L / 2; u += 16) if (!OPEN[k].some((o) => Math.abs(o.u - u) < o.w / 2 + 1)) w.add(cyl(0.08, 0.08, 14, colorMat('#d9dcdd', 0.4, 0.6), { base: true, x: u, z: 0.25, seg: 8 }))
   }
   // big facade sign on the south wall
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.4), new THREE.MeshStandardMaterial({ map: labelTexture('华东汽车部件 · 冲焊联合厂房', { bg: '#2f5d8c', fg: '#ffffff', w: 2048, h: 190, font: 'bold 120px sans-serif' }), roughness: 0.5 }))
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.4), new THREE.MeshStandardMaterial({ map: labelTexture('蓝枫汽车部件 · 冲焊联合厂房', { bg: '#2f5d8c', fg: '#ffffff', w: 2048, h: 190, font: 'bold 120px sans-serif' }), roughness: 0.5 }))
   sign.position.set(-30, 10.2, 0.16)
   walls.s.add(sign)
   const r = roof()
+  r.g.add(top)
   dynamic(r.g)
   root.add(r.g)
   bakeTree(root, { colors: true })

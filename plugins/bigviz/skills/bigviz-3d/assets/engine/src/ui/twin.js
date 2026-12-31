@@ -3,7 +3,7 @@
 // Also floating value labels over alarming / selected device markers, and hotkeys.
 
 import * as THREE from 'three'
-import { h } from './dom.js'
+import { h, fill } from './dom.js'
 import { LEVEL_COLORS, LEVEL_CN, fmtValue } from '../twin/bindings.js'
 
 const KIND_CN = { site: '场地', building: '建筑', floor: '楼层', room: '房间', corridor: '走廊', component: '构件', zone: '区域', vehicle: '车辆', machine: '机械', person: '人员', prop: '设施', entity: '对象' }
@@ -30,8 +30,8 @@ export class TwinPanel {
     this.detail = h('div.twin__detail')
     this.body = h('div.twin__body', {},
       this.summary,
-      h('div.label', { text: '楼内' }),
-      h('div.row', {}, this.enterBtn, this.downBtn, this.floorEl, this.upBtn),
+      // only scenes with a building under construction can be entered
+      ...(engine.building ? [h('div.label', { text: '楼内' }), h('div.row', {}, this.enterBtn, this.downBtn, this.floorEl, this.upBtn)] : []),
       h('div.label', {}, h('label.twin__master', {}, this.markersChk, ' 设备图层')),
       this.layers,
       h('div.label', { text: '告警 ALARMS' }),
@@ -58,7 +58,7 @@ export class TwinPanel {
     this._status()
     this._syncInterior()
     this._renderDetail()
-    setInterval(() => this.tick(), 250)
+    engine.scope.every(250, () => this.tick())
   }
   _layers() {
     const T = this.T
@@ -106,7 +106,7 @@ export class TwinPanel {
 
   _keys() {
     const E = this.E
-    window.addEventListener('keydown', (e) => {
+    E.scope.on(E.keyTarget, 'keydown', (e) => {
       if (e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return
       if (E.camera.mode === 'walk') return
       const I = this.T.interior
@@ -166,7 +166,7 @@ export class TwinPanel {
     const devs = T.devicesOn(n)
     const { floor } = T.model.floorOf(n)
     const canEnter = floor && floor.floor < T.interior.builtFloors()
-    this.detail.replaceChildren(
+    fill(this.detail,
       h('div.info__eyebrow', { text: KIND_CN[n.kind] || n.kind }),
       h('div.info__name', { text: n.room?.label || n.name }),
       h('div.twin__path.mono', { text: n.path }),
@@ -201,7 +201,7 @@ export class TwinPanel {
       return h('li.twin__prop', { title: th }, h('span.twin__pname', { text: p.name || p.key }), val, lvl, spark)
     })
     this.posEl = d.track ? h('div.twin__path.mono') : null
-    this.detail.replaceChildren(
+    fill(this.detail,
       h('div.info__eyebrow', { text: T.registry.types[d.type]?.name || d.type }),
       h('div.info__name', {}, h('b.twin__glyph', { text: d.icon, style: { color: d.color } }), ` ${d.name}`),
       host ? h('button.twin__host', { onclick: () => T.select(host.id) }, `挂载于 ${host.room?.label || host.name} ›`) : h('div.twin__path', { text: '未挂载' }),
@@ -244,7 +244,7 @@ export class TwinPanel {
   _labels() {
     const T = this.T
     let n = 0
-    if (!document.body.classList.contains('immersive')) {
+    if (!this.E.host.classList.contains('immersive')) {
       for (const it of T.markers.items.values()) {
         if (!it.shown || n >= 14) continue
         const sel = T.markers.selected === it.d.id

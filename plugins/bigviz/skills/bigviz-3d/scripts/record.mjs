@@ -77,9 +77,9 @@ function setupPage({ tour, shotId, seed, day, hour, weather, speed, fps }) {
   const D = window.__diorama
   const E = D.engine
   D.pauseLoop()
-  const ld = document.getElementById('loading')
+  const ld = D.host.querySelector('.bv-loading')
   if (ld) ld.style.display = 'none'
-  document.body.classList.add('immersive', 'directing')
+  D.host.classList.add('immersive', 'directing')
   const boards = E.scene.storyboards || []
   let board = null
   let shot = null
@@ -106,7 +106,7 @@ function setupPage({ tour, shotId, seed, day, hour, weather, speed, fps }) {
   E.jumpTo(startDay)
   E.clock.speed = speed ?? (board ? 1 : E.clock.speed)
   if (board) {
-    if (board.letterbox) document.body.classList.add('letterboxed')
+    if (board.letterbox) D.host.classList.add('letterboxed')
     E.director.play(board)
   } else E.camera.play(shot, { blend: 0 })
   const gl = document.createElement('canvas').getContext('webgl2')

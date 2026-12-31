@@ -89,8 +89,10 @@ export function press({ big = false, label = 'P' } = {}) {
   const bolster = dynamic(pivot('bolster', 0, bedH - 0.25, 0))
   const lowH = 0.6
   bolster.add(box(W - 2 * uw - 0.1, 0.25, D - 0.2, colorMat('#5a6f7e', 0.4, 0.5), { base: true }))
-  bolster.add(box(dieW, lowH, D - 1.1, colorMat(DIE, 0.55, 0.5), { base: true, y: 0.25 }))
-  for (const sx of [1, -1]) for (const sz of [1, -1]) bolster.add(box(0.2, 0.18, 0.12, mat('paint.red'), { x: sx * (dieW / 2 - 0.3), y: 0.25 + lowH - 0.15, z: sz * ((D - 1.1) / 2 + 0.06) }))
+  // the die is a node of its own: the overhead crane lifts it off during a die change
+  const lowDie = dynamic(pivot('lowDie', 0, 0, 0, box(dieW, lowH, D - 1.1, colorMat(DIE, 0.55, 0.5), { base: true, y: 0.25 })))
+  bolster.add(lowDie)
+  for (const sx of [1, -1]) for (const sz of [1, -1]) lowDie.add(box(0.2, 0.18, 0.12, mat('paint.red'), { x: sx * (dieW / 2 - 0.3), y: 0.25 + lowH - 0.15, z: sz * ((D - 1.1) / 2 + 0.06) }))
   const part = new THREE.Mesh(panelGeometry(), panelMaterial())
   part.position.y = 0.25 + lowH + 0.01
   part.scale.set(1, 1, 1)
@@ -110,7 +112,7 @@ export function press({ big = false, label = 'P' } = {}) {
   g.add(cyl(0.035, 0.035, 1.05, mat('steel.dark'), { base: true, x: W / 2 + 0.2, z: D / 2 + 0.6 }))
   g.add(box(0.36, 0.3, 0.04, glowMat('#4fa3ff', 0.9), { x: W / 2 + 0.2, y: 1.55, z: D / 2 + 0.74, cast: false }))
   bakeTree(g, { colors: true })
-  const rig = { slide, flywheel, bolster, part, stroke, yOpen, dieY: bedH + 0.25 + lowH + 0.01, W, D, H }
+  const rig = { slide, flywheel, bolster, lowDie, part, stroke, yOpen, dieY: bedH + 0.25 + lowH + 0.01, W, D, H }
   return { object: g, rig }
 }
 

@@ -8,9 +8,8 @@ export class Recorder {
     this.canvas = document.createElement('canvas')
     this.ctx2d = this.canvas.getContext('2d')
     this.rec = null
-    this.chunks = []
     this.overlay = { caption: null, letterbox: false, watermark: '', day: '' }
-    this.startedAt = 0
+    this.take = null
     this.lastUrl = null
   }
 
@@ -29,27 +28,28 @@ export class Recorder {
     const stream = this.canvas.captureStream(fps)
     const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
     const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) || ''
-    this.chunks = []
-    this.rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate })
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data)
-    this.rec.start(250)
-    this.mime = mimeType || 'video/webm'
-    this.startedAt = performance.now()
+    const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate })
+    // each take owns its data: a new take may start while the last one is still closing
+    this.take = { chunks: [], mime: mimeType || 'video/webm', startedAt: performance.now() }
+    const { chunks } = this.take
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    rec.start(250)
+    this.rec = rec
     return true
   }
 
   /** Stop and resolve with { blob, url, seconds }; also triggers a download unless download:false */
   stop({ download = true, name = 'diorama' } = {}) {
     if (!this.rec) return Promise.resolve(null)
-    const rec = this.rec
+    const { rec, take } = this
     this.rec = null
     return new Promise((resolve) => {
       rec.onstop = () => {
-        const blob = new Blob(this.chunks, { type: this.mime })
+        const blob = new Blob(take.chunks, { type: take.mime })
         if (this.lastUrl) URL.revokeObjectURL(this.lastUrl)
         const url = URL.createObjectURL(blob)
         this.lastUrl = url
-        const seconds = (performance.now() - this.startedAt) / 1000
+        const seconds = (performance.now() - take.startedAt) / 1000
         if (download) {
           const a = document.createElement('a')
           a.href = url
@@ -63,6 +63,16 @@ export class Recorder {
       }
       rec.stop()
     })
+  }
+
+  /** Drop a take in progress and free the last recording */
+  dispose() {
+    this.rec?.stop()
+    this.rec = null
+    if (!this.lastUrl) return
+    URL.revokeObjectURL(this.lastUrl)
+    if (window.__lastRecording?.url === this.lastUrl) window.__lastRecording = null
+    this.lastUrl = null
   }
 
   frame() {

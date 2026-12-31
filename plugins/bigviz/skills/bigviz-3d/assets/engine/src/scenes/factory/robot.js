@@ -11,6 +11,9 @@ const YELLOW = '#e8b81e'
 const GREY = '#4d5258'
 const DARK = '#2b2e32'
 
+let arcMat = null
+const arcMaterial = () => (arcMat ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 6.5, 9), toneMapped: true, name: 'weld.arc' }))
+
 /** stamped steel panel (door / side outer): shallow dome with flanged rim, shared geometry */
 let panelGeo
 export function panelGeometry() {
@@ -116,9 +119,14 @@ export function robot({ tool = 'torch', color, s = 1, riser = 0.5 } = {}) {
     held.visible = false
     flange.add(held)
   }
+  // welding arc at the torch tip (the line controller switches and flickers it)
+  const arc = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 1), arcMaterial())
+  arc.visible = false
+  arc.userData.keep = true
+  tip.add(arc)
   object.scale.setScalar(s)
   const dims = { D0: D0 * s, H0: (riser + 0.75) * s, L1: L1 * s, L2: L2 * s, Lt: (0.15 + Lt) * s, drop: tool === 'torch' ? 0.02 * s : 0.16 * s }
-  return { object, rig: { turret, shoulder, elbow, wrist, flange, tip, held, dims } }
+  return { object, rig: { turret, shoulder, elbow, wrist, flange, tip, held, arc, dims } }
 }
 
 /**

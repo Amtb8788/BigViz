@@ -13,6 +13,7 @@ export const shots = [
   { id: 'deck', name: '作业面', sub: '工人随楼层上升', type: 'follow', entity: 'deck-2', dist: 16, height: 10, angle: 2.2, relative: false, orbit: 0.04, fov: 40, when: 'Day 3-12' },
   { id: 'mixer', name: '跟随搅拌车', sub: '进场 · 倒车 · 卸料', type: 'follow', entity: 'mixer-1', dist: 20, height: 9, angle: 2.6, fov: 40, when: 'Day 2.4-12' },
   { id: 'foreman', name: '项目经理', sub: '跟随巡场', type: 'follow', entity: 'foreman', dist: 11, height: 6, angle: 2.6, fov: 42 },
+  { id: 'dog', name: '机器狗巡检', sub: '安全巡检', type: 'follow', entity: 'dog-1', dist: 5, height: 1.6, angle: 2.6, lookY: 0.8, fov: 48 },
   { id: 'hoist', name: '施工电梯', sub: '随轿厢上行', type: 'ride', entity: 'hoist', part: 'cage', offset: [0, 2, 6], lookAt: [0, 1, -6], fov: 55, when: 'Day 4.3-13.6' },
   { id: 'top', name: '俯视图纸', sub: '对照总平面', type: 'top', center: [-4, 0, 0], height: 170, tilt: 4, fov: 30 },
   // walks the kerb side of the south sidewalk (layout STREET_EYE_Z = 36): props, trees, lamps

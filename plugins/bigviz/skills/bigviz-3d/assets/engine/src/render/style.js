@@ -5,7 +5,7 @@
 
 export const STYLES = {
   diorama: { id: 'diorama', desk: true, tilt: true, sky: false, ao: false, near: 0.5, far: 2000, fov: 32, exposure: 1.05 },
-  realistic: { id: 'realistic', desk: false, tilt: false, sky: true, ao: true, near: 0.3, far: 12000, fov: 40, exposure: 0.62 }
+  realistic: { id: 'realistic', desk: false, tilt: false, sky: true, ao: true, near: 0.3, far: 12000, fov: 40, exposure: 0.8 }
 }
 
 /** url param > engine option > scene.style > 'diorama' */

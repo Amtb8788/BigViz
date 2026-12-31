@@ -31,13 +31,13 @@ export class ShotDock {
       this.cards.set(s.id, { card, img, shot: s })
     })
     engine.camera.onChange(() => this.sync())
-    window.addEventListener('keydown', (e) => {
+    engine.scope.on(engine.keyTarget, 'keydown', (e) => {
       if (e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return
       const s = shots.find((x) => x._key && x._key === e.key)
       if (s && engine.camera.mode !== 'walk') this.play(s)
     })
-    this._thumbTimer = setTimeout(() => this.refreshThumbs(), 1200)
-    this._avail = setInterval(() => this.sync(), 700)
+    engine.scope.after(1200, () => this.refreshThumbs())
+    engine.scope.every(700, () => this.sync())
   }
 
   play(s) {
@@ -72,16 +72,18 @@ export class ShotDock {
           cam.fov = pose.fov
           cam.position.copy(pose.pos)
           cam.lookAt(pose.look)
+          E.scene.hooks?.view?.(E.ctx, shot, cam.position)
           const url = E.stage.snapshot(cam)
+          E.scene.hooks?.view?.(E.ctx, null, E.camera.camera.position)
           img.style.backgroundImage = `url(${url})`
           img.classList.add('has-img')
         } catch (err) {
           console.warn('thumb failed', shot.id, err)
         }
       }
-      requestAnimationFrame(next)
+      E.scope.nextFrame(next)
     }
-    requestAnimationFrame(next)
+    E.scope.nextFrame(next)
   }
 }
 

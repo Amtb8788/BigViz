@@ -2,7 +2,7 @@
 // selected entity, caption lower-third (mirrors the recorder burn-in), event log ticker.
 
 import * as THREE from 'three'
-import { h } from './dom.js'
+import { h, fill } from './dom.js'
 
 const v = new THREE.Vector3()
 
@@ -23,7 +23,7 @@ export class Overlay {
     engine.bus.on('select', (e) => this._select(e))
     engine.bus.on('ui.labels', (on) => (this.labelsOn = on))
     engine.bus.on('frame', () => this.frame())
-    setInterval(() => this._counters(), 500)
+    engine.scope.every(500, () => this._counters())
   }
 
   _log(l) {
@@ -34,7 +34,9 @@ export class Overlay {
 
   _counters() {
     const s = this.E.stats()
-    const items = [['工人', s.workers], ['车辆', s.vehicles], ['吊次', s.lifts], ['浇筑', s.pours], ['进料', s.deliveries]]
+    const items = this.E.building
+      ? [['工人', s.workers], ['车辆', s.vehicles], ['吊次', s.lifts], ['浇筑', s.pours], ['进料', s.deliveries]]
+      : [['人员', s.people], ['车辆', s.vehicles]]
     this.counters.replaceChildren(...items.map(([k, n]) => h('span.ctr', {}, h('b', { text: n }), k)))
   }
 
@@ -49,7 +51,7 @@ export class Overlay {
     const e = this.sel
     const E = this.E
     const i = e.info || {}
-    this.card.replaceChildren(
+    fill(this.card,
       h('div.info__eyebrow', { text: i.role || e.kind }),
       h('div.info__name', { text: e.name }),
       i.desc ? h('p.info__desc', { text: i.desc }) : null,
@@ -70,7 +72,7 @@ export class Overlay {
   frame() {
     const E = this.E
     let n = 0
-    if (this.labelsOn && !document.body.classList.contains('immersive')) {
+    if (this.labelsOn && !E.host.classList.contains('immersive')) {
       for (const b of E.bubbles) {
         const o = b.e.object3d
         if (!o.visible) continue

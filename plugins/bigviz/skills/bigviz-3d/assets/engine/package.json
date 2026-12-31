@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --test \"test/**/*.test.js\"",
-    "validate": "node ../../scripts/validate-scene.mjs src/scenes",
+    "validate": "node ../../scripts/validate-scene.mjs src/scenes --all",
     "verify": "node ../../scripts/verify.mjs",
     "record": "node ../../scripts/record.mjs",
     "new-scene": "node ../../scripts/new-scene.mjs"

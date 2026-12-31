@@ -1,7 +1,7 @@
 // Greenery, background city blocks and the instanced site fence.
 
 import * as THREE from 'three'
-import { mat, colorMat, lightMat, registerNightLit, materialStyle, tone } from '../render/materials.js'
+import { mat, colorMat, lightMat, registerSceneLit, materialStyle, tone } from '../render/materials.js'
 import { makeCanvas } from '../render/textures.js'
 import { createRng } from '../core/rng.js'
 import { box, cyl, sphere, cone, group, dynamic, bake, bakeTree } from './kit.js'
@@ -88,7 +88,7 @@ export function cityBlock({ w = 12, d = 10, h = 18, seed = 5, color = '#d9d2c3',
   // canvas facade bypasses the role palette: tone the base colour for the realistic style
   const base = materialStyle() === 'realistic' ? '#' + tone(color).multiplyScalar(0.82).getHexString() : color
   const { map, emissiveMap } = facadeTexture(seed, cols, rows, base)
-  const m = registerNightLit(new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', roughness: 0.75 }), 1.4, 'windows')
+  const m = registerSceneLit(new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', roughness: 0.75 }), 1.4, 'windows')
   const roofM = colorMat('#7d7f80', 0.85)
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), [m, m, roofM, roofM, m, m])
   body.castShadow = body.receiveShadow = true

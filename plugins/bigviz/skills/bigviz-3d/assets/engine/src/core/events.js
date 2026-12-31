@@ -16,6 +16,10 @@ export class EventBus {
     this.map.get(type)?.delete(fn)
   }
 
+  clear() {
+    this.map.clear()
+  }
+
   emit(type, payload) {
     this.map.get(type)?.forEach((fn) => fn(payload))
     this.map.get('*')?.forEach((fn) => fn(type, payload))

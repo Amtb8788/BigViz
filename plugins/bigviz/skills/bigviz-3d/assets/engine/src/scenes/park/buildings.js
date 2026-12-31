@@ -12,10 +12,9 @@ import { registerNightLit, lightMat } from '../../render/materials.js'
 import { createRng } from '../../core/rng.js'
 import { bake } from '../../prefabs/kit.js'
 import { Quads, boxes, cyls, M, signMaterial, plane } from './kit.js'
-import { curtainTile, ribbonTile, punchedTile } from './facades.js'
+import { curtainTile, ribbonTile, punchedTile } from '../../render/facades.js'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
-const nightOnce = (m, base, grp) => { if (!m.userData.night) { registerNightLit(m, base, grp); m.userData.night = true } return m }
 /** apartment window materials: the scene dims them by hour (homes go dark after midnight) */
 export const homeMats = new Set()
 const snap = (v, bay) => Math.max(bay * 2, Math.round(v / bay) * bay)
@@ -38,7 +37,7 @@ function roofPlant(list, rng, y, hw, hd, big = true) {
 export function parkTower({ w = 24, d = 26, floors = 20, tint = 'blue', seed = 1, lobby = 'simple', crown = 'flat', sign, mast = false, outline = false } = {}) {
   const rng = createRng(seed * 7 + 1)
   const F = curtainTile(tint, seed % 3)
-  nightOnce(F.material, 1.3, 'windows')
+  registerNightLit(F.material, 1.3, 'windows')
   const bay = F.bay
   const fh = F.fh
   const W = snap(w, bay)
@@ -126,7 +125,7 @@ export function parkTower({ w = 24, d = 26, floors = 20, tint = 'blue', seed = 1
     const lift = []
     for (let i = -2; i <= 2; i++) if (i) lift.push([i * 1.9, 1.35, core.z + core.d / 2 + 0.03, 1.2, 2.5, 0.06])
     g.add(boxes(lift, M.steel(), { cast: false }))
-    g.add(plane(core.w * 0.7, 1.6, signMaterial(sign || '云栖科技', { k: 1.2 }), { y: 4.6, z: core.z + core.d / 2 + 0.05 }))
+    g.add(plane(core.w * 0.7, 1.6, signMaterial(sign || '蓝枫科技', { k: 1.2 }), { y: 4.6, z: core.z + core.d / 2 + 0.05 }))
     dark.push([-6.5, 0.55, 5.5, 5, 1.1, 1.2], [-6.5, 1.12, 5.5, 5.3, 0.06, 1.5])
     for (const x of [-3.1, -1.7, -0.6, 0.6, 1.7, 3.1]) dark.push([x, 0.55, 2.2, 0.22, 1.0, 1.6])
     alu.push([-1.15, 0.85, 2.2, 0.9, 0.5, 0.02], [1.15, 0.85, 2.2, 0.9, 0.5, 0.02])
@@ -172,7 +171,7 @@ function finishTower(g, o) {
   }
   // company sign: on the fin screen or above the parapet (front face)
   if (sign) {
-    const sm = nightOnce(signMaterial(sign, { k: 1.4 }), 1.6, 'street')
+    const sm = registerNightLit(signMaterial(sign, { k: 1.4 }), 1.6, 'street')
     const sy = crown === 'fins' ? roofY + 3.4 : roofY + 3.6
     const sw = Math.min(cw * 0.62, 20)
     if (crown !== 'fins') dark.push([0, roofY + 1.6, cd / 2 - 0.6, sw * 0.9, 0.3, 0.4], [-sw * 0.4, roofY + 2.6, cd / 2 - 0.6, 0.15, 2.2, 0.15], [sw * 0.4, roofY + 2.6, cd / 2 - 0.6, 0.15, 2.2, 0.15])
@@ -192,7 +191,7 @@ function finishTower(g, o) {
 /** R&D block: ribbon windows, vertical terracotta fins, PV array on the roof */
 export function parkLab({ w = 36, d = 16, floors = 5, seed = 2 } = {}) {
   const F = ribbonTile(seed)
-  nightOnce(F.material, 1.2, 'windows')
+  registerNightLit(F.material, 1.2, 'windows')
   const W = snap(w, F.bay)
   const D = snap(d, F.bay)
   const H = floors * F.fh
@@ -254,8 +253,14 @@ export function parkCanteen({ w = 32, d = 22, seed = 4 } = {}) {
   // roof garden + front fascia sign + kitchen service door at the back
   const rg = new Quads()
   rg.rect(-hw + 1.5, -hd + 1.5, hw - 1.5, hd - 1.5, H + 0.91, 1)
-  g.add(rg.mesh(M.timber(), false))
-  g.add(plane(14, 1.6, nightOnce(signMaterial('员工餐厅 · CANTEEN', { k: 1.2 }), 1.3, 'street'), { y: H + 0.45, z: hd + 3.02 }))
+  g.add(rg.mesh(M.concrete(), false))
+  // photovoltaic rows on the roof deck
+  const pv = []
+  for (let z = -hd + 3.4; z < hd - 2.4; z += 2.7) for (let x = -hw + 4; x < hw - 3; x += 2.15) if (Math.abs(x) > 1.6) pv.push([x, H + 1.35, z, 2.05, 0.05, 1.5])
+  const rows = boxes(pv, M.pv())
+  rows.name = 'canteen.pv'
+  g.add(rows)
+  g.add(plane(14, 1.6, registerNightLit(signMaterial('员工餐厅 · CANTEEN', { k: 1.2 }), 1.3, 'street'), { y: H + 0.45, z: hd + 3.02 }))
   g.add(plane(2.2, 2.6, M.aluDark(), { y: 1.45, z: -hd - 0.01, ry: Math.PI }))
   bake(g)
   const glows = []

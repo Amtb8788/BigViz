@@ -4,7 +4,7 @@
 // The prefab only builds geometry; `setState(s)` maps continuous progress to visuals.
 
 import * as THREE from 'three'
-import { mat, registerNightLit } from '../render/materials.js'
+import { mat, registerSceneLit } from '../render/materials.js'
 import { makeCanvas } from '../render/textures.js'
 import { createRng } from '../core/rng.js'
 import { box, pivot, dynamic, bake } from './kit.js'
@@ -89,7 +89,7 @@ export function progressiveBuilding(p = {}) {
     // facade: spandrel band + glass + mullions per side
     const facade = []
     const glass = []
-    const winMat = registerNightLit(new THREE.MeshStandardMaterial({ color: '#1a1a1a', emissive: '#ffffff', emissiveMap: windowTexture(f * 13 + 3), roughness: 0.9 }), 2.2, 'windows')
+    const winMat = registerSceneLit(new THREE.MeshStandardMaterial({ color: '#1a1a1a', emissive: '#ffffff', emissiveMap: windowTexture(f * 13 + 3), roughness: 0.9 }), 2.2, 'windows')
     winMat.emissiveMap.repeat.set(1, 1)
     const interior = dynamic(box(W - 1.2, FH - 0.7, D - 1.2, winMat, { base: true, y: 0.05, cast: false }))
     interior.visible = false

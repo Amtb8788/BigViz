@@ -2,6 +2,8 @@
 // drives the rig. Add a new asset = add one line here (or registerPrefab from a scene pack).
 
 import { human } from './people.js'
+import { grove } from './grove.js'
+import { robotDog } from './robot-dog.js'
 import { mixer, dumpTruck, flatbed, car } from './vehicles.js'
 import { forklift, excavator, mobileCrane, pumpTruck } from './machines.js'
 import { towerCrane, hoist } from './cranes.js'
@@ -15,6 +17,7 @@ import { applyAsset } from '../render/assets.js'
 export const PREFABS = {
   worker: { make: (p) => human({ ...p }), animator: 'human', kind: 'walker' },
   civilian: { make: (p) => human({ ...p, civilian: true }), animator: 'human', kind: 'walker' },
+  robotDog: { make: robotDog, animator: 'robotDog', kind: 'walker', length: 0.8 },
   mixer: { make: mixer, animator: 'vehicle', kind: 'vehicle', length: 8.6 },
   dumpTruck: { make: dumpTruck, animator: 'vehicle', kind: 'vehicle', length: 8.2 },
   flatbed: { make: flatbed, animator: 'vehicle', kind: 'vehicle', length: 9.4 },
@@ -27,6 +30,7 @@ export const PREFABS = {
   hoist: { make: hoist, animator: 'hoist', kind: 'machine' },
   building: { make: progressiveBuilding, animator: null, kind: 'structure' },
   tree: { make: tree, animator: null, kind: 'nature' },
+  grove: { make: grove, animator: null, kind: 'nature' },
   shrub: { make: shrub, animator: null, kind: 'nature' },
   planter: { make: planter, animator: null, kind: 'nature' },
   cityBlock: { make: cityBlock, animator: null, kind: 'structure' },

@@ -13,18 +13,24 @@ import { TiltShiftShader } from './tiltshift.js'
 import { SkyRig } from './sky.js'
 import { STYLES } from './style.js'
 import { setDetail } from './detail.js'
+import { releaseTree } from './release.js'
 
 // ao: GTAO pass (realistic style only)
 export const QUALITY = {
   low: { pixelRatio: 1, shadows: 0, post: false, bloom: false, samples: 0, particles: 0.4 },
   medium: { pixelRatio: 1, shadows: 1024, post: false, cssTilt: true, bloom: false, samples: 0, particles: 0.7 },
-  high: { pixelRatio: 1.5, shadows: 2048, post: true, bloom: true, ao: true, samples: 4, particles: 1 }
+  high: { pixelRatio: 1.5, shadows: 4096, post: true, bloom: true, ao: true, samples: 4, particles: 1 }
 }
+
+const _dir = new THREE.Vector3(), _at = new THREE.Vector3(), _to = new THREE.Vector3(), _side = new THREE.Vector3(), _up = new THREE.Vector3()
+const Y = new THREE.Vector3(0, 1, 0)
+const clamp = THREE.MathUtils.clamp
 
 export class Stage {
   /** @param {HTMLCanvasElement} canvas */
-  constructor(canvas, { boardHalf = 50 } = {}) {
+  constructor(canvas, { boardHalf = 50, host = document.body } = {}) {
     this.canvas = canvas
+    this.host = host
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -42,8 +48,10 @@ export class Stage {
     this.scene.fog = new THREE.Fog('#1b1712', 260, 620)
 
     const pmrem = new THREE.PMREMGenerator(renderer)
-    this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environment = this.envMap
+    const room = new RoomEnvironment()
+    this.envTarget = pmrem.fromScene(room, 0.04)
+    room.dispose()
+    this.scene.environment = this.envTarget.texture
     this.scene.environmentIntensity = 0.6
     pmrem.dispose()
 
@@ -193,6 +201,7 @@ export class Stage {
     const tiltOn = this.tilt.enabled && this.tilt.amount > 0.01
     this.tiltPass.uniforms.amount.value = tiltOn ? this.tilt.amount : 0
     this.skyRig?.follow(camera)
+    if (this.style.sky) this._fitShadow(camera)
     // realistic: bloom only when there is something to bloom (night lights)
     const bloomOn = this.bloom.enabled && (!this.style.sky || this.bloom.strength > 0.02)
     const aoOn = !!this.gtao?.enabled
@@ -207,6 +216,35 @@ export class Stage {
     } else {
       this.renderer.render(this.scene, camera)
     }
+  }
+
+  /**
+   * Realistic: wrap the sun's shadow map around what the camera looks at, so people keep crisp
+   * shadows up close and a whole site still fits from the air. Sizes go in steps and the centre
+   * snaps to shadow texels, otherwise edges crawl while the camera moves.
+   */
+  _fitShadow(camera) {
+    camera.getWorldDirection(_dir)
+    const reach = _dir.y < -0.02 ? Math.min(400, camera.position.y / -_dir.y) : 400
+    const dist = Math.min(reach, 220)
+    const half = 24 * 1.35 ** Math.ceil(Math.log(clamp(dist * 0.85, 24, 190) / 24) / Math.log(1.35) - 1e-6)
+    const sc = this.sun.shadow.camera
+    if (sc.right !== half) {
+      sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half
+      sc.near = 10; sc.far = 760
+      sc.updateProjectionMatrix()
+      this.sun.shadow.normalBias = 0.02 + half * 0.0006
+    }
+    _at.copy(camera.position).addScaledVector(_dir, dist * 0.9)
+    _at.y = 0
+    // sun.position carries the light direction (set by EnvironmentSystem around the origin)
+    _to.copy(this.sun.position).sub(this.sun.target.position).normalize()
+    _side.crossVectors(Y, _to).normalize()
+    _up.crossVectors(_to, _side)
+    const texel = (half * 2) / this.sun.shadow.mapSize.x
+    const a = Math.round(_at.dot(_side) / texel) * texel, b = Math.round(_at.dot(_up) / texel) * texel
+    this.sun.target.position.copy(_side).multiplyScalar(a).addScaledVector(_up, b).addScaledVector(_to, _at.dot(_to))
+    this.sun.position.copy(this.sun.target.position).addScaledVector(_to, 380)
   }
 
   /**
@@ -251,7 +289,20 @@ export class Stage {
   /** medium quality: tilt-shift as a CSS backdrop blur overlay (no extra GPU passes in WebGL) */
   _cssTilt() {
     const on = !!this.q.cssTilt && this.tilt.enabled && !this.forcePost
-    document.body.classList.toggle('css-tilt', on)
+    this.host.classList.toggle('css-tilt', on)
+  }
+
+  /** Free GPU memory and give the WebGL context back (browsers allow only ~16 at a time) */
+  dispose() {
+    this.host.classList.remove('css-tilt')
+    releaseTree(this.scene)
+    this.skyRig?.dispose()
+    this.envTarget.dispose()
+    for (const p of this.composer.passes) p.dispose?.()
+    this.sceneDepth.dispose()
+    this.composer.dispose()
+    this.renderer.dispose()
+    this.renderer.forceContextLoss()
   }
 
   /** recorder: burn the real tilt-shift into the video regardless of quality */

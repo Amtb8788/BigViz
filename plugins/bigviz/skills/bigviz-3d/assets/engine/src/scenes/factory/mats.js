@@ -3,7 +3,7 @@
 
 import * as THREE from 'three'
 import { makeCanvas, fbm, normalFromHeight, toTexture } from '../../render/textures.js'
-import { tone, registerNightLit } from '../../render/materials.js'
+import { tone, registerNightLit, surfaceMat, scanOn } from '../../render/materials.js'
 
 const cache = new Map()
 const once = (k, f) => (cache.has(k) ? cache.get(k) : cache.set(k, f()).get(k))
@@ -47,7 +47,8 @@ export const cladMat = (color = '#c9cdd0', key = 'wall') => once(`clad:${key}:${
 export const roofMat = () => once('roof', () => ribbed({ color: '#b9bec2', ribs: 12, seed: 9, streaks: 0.2 }))
 
 /** Light grey-green epoxy floor: fbm tint + tyre scuffs + low roughness with worn patches */
-export const epoxyMat = () => once('epoxy', () => {
+export const epoxyMat = () => (scanOn() ? surfaceMat('epoxy', 1) : drawnEpoxy())
+const drawnEpoxy = () => once('epoxy', () => {
   const S = 1024
   const n = fbm(S, { scale: 5, octaves: 5, seed: 17 })
   const n2 = fbm(S, { scale: 22, octaves: 3, seed: 23 })

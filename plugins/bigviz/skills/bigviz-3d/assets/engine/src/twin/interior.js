@@ -253,7 +253,7 @@ export class InteriorController {
       // snap to the nearest diagonal so two facades are cut and the plate reads as a plan
       const az = Math.round((Math.atan2(dir.x, dir.z) - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4
       const { w, h } = this.E.stage.size
-      const ui = !document.body.classList.contains('immersive')
+      const ui = !this.E.host.classList.contains('immersive')
       const fr = framePlate({ cx: b.x, cy: y0, cz: b.z, W: r.W, D: r.D, az, el: 0.82, fov, aspect: w / h || 16 / 9, fracX: ui ? 0.6 : 0.95, fracY: ui ? 0.8 : 0.95 })
       pos = new THREE.Vector3(...fr.pos)
       look = new THREE.Vector3(...fr.look)

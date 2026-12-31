@@ -2,10 +2,12 @@
 // Animation never lives in prefabs and never decides behaviour; it only reads agent state.
 
 import { animateHuman } from './animate-people.js'
+import { animateDog } from './animate-dog.js'
 import { animateVehicle, animateTowerCrane, animateHoist } from './animate-machines.js'
 
 const ANIMATORS = {
   human: (e, dt, t, env) => animateHuman(e, dt, t, env),
+  robotDog: (e, dt, t) => animateDog(e, dt, t),
   vehicle: (e, dt, t, env, fx) => animateVehicle(e, dt, t, env, fx),
   towerCrane: (e, dt, t, env) => animateTowerCrane(e, dt, t, env),
   hoist: (e) => animateHoist(e)

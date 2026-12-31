@@ -63,7 +63,7 @@ export class HUD {
 
   _keys() {
     const E = this.E
-    window.addEventListener('keydown', (e) => {
+    E.scope.on(E.keyTarget, 'keydown', (e) => {
       if (e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey) return
       const walk = E.camera.mode === 'walk'
       switch (e.key) {
@@ -78,7 +78,7 @@ export class HUD {
         case 'a': case 'A': if (!walk) this.toggleAuto(); break
         case 'l': case 'L': this.letterbox(); break
         case 'f': case 'F': if (E.picker.selected) E.camera.follow(E.picker.selected); break
-        case 'Escape': E.director.stop(); E.director.stopAuto(); E.camera.free(); document.body.classList.remove('immersive'); this.helpEl.hidden = true; break
+        case 'Escape': E.director.stop(); E.director.stopAuto(); E.camera.free(); E.host.classList.remove('immersive'); this.helpEl.hidden = true; break
         case '?': this.helpEl.hidden = !this.helpEl.hidden; break
       }
       this.panel.sync()
@@ -94,14 +94,22 @@ export class HUD {
 
   toggleBoard(record) {
     const E = this.E
-    if (E.director.playing) {
-      E.director.stop()
-      return
-    }
-    const board = E.scene.storyboards?.[+this.boardSel.value || 0]
+    if (E.director.playing) E.director.stop()
+    else this.playBoard(E.scene.storyboards?.[+this.boardSel.value || 0], record)
+  }
+
+  /** Play a storyboard full screen (letterbox, no chrome), optionally recording it */
+  async playBoard(board, record = false) {
+    const E = this.E
     if (!board) return
-    this._prev = { speed: E.clock.speed, weather: E.weather.current, lockHour: E.clock.lockHour }
-    document.body.classList.add('immersive', 'directing')
+    const turn = (this._turn = (this._turn || 0) + 1)
+    if (E.director.playing) E.director.stop()
+    // the board before this one may still be closing its recording and restoring the view
+    if (this._closing) await this._closing
+    if (E.scope.disposed || turn !== this._turn) return
+    this.boardSel.value = E.scene.storyboards.indexOf(board)
+    const prev = { speed: E.clock.speed, weather: E.weather.current, lockHour: E.clock.lockHour }
+    E.host.classList.add('immersive', 'directing')
     if (board.letterbox) this.letterbox(true)
     if (record) {
       E.recorder.overlay.letterbox = !!board.letterbox
@@ -110,18 +118,23 @@ export class HUD {
       E.recorder.start({ fps: 60 })
     }
     E.director.play(board, {
-      onDone: async () => {
-        document.body.classList.remove('immersive', 'directing')
-        this.letterbox(false)
-        if (E.recorder.recording) await E.recorder.stop({ name: board.id })
-        E.stage.setForcePost(false)
-        E.weather.set(this._prev.weather)
-        E.clock.lockHour = this._prev.lockHour
-        E.clock.speed = this._prev.speed || 1
-        E.camera.free()
-        this.sync()
-      }
+      onDone: () => { this._closing = this._endBoard(board, prev).finally(() => { this._closing = null }) }
     })
+    this.sync()
+  }
+
+  /** Close the recording and put back what the storyboard changed */
+  async _endBoard(board, prev) {
+    const E = this.E
+    E.host.classList.remove('immersive', 'directing')
+    this.letterbox(false)
+    if (E.recorder.recording) await E.recorder.stop({ name: board.id })
+    if (E.scope.disposed) return
+    E.stage.setForcePost(false)
+    E.weather.set(prev.weather)
+    E.clock.lockHour = prev.lockHour
+    E.clock.speed = prev.speed || 1
+    E.camera.free()
     this.sync()
   }
 
@@ -133,12 +146,11 @@ export class HUD {
   }
 
   letterbox(force) {
-    const on = force ?? !document.body.classList.contains('letterboxed')
-    document.body.classList.toggle('letterboxed', on)
+    this.E.host.classList.toggle('letterboxed', force)
   }
 
   immersive() {
-    document.body.classList.toggle('immersive')
+    this.E.host.classList.toggle('immersive')
   }
 
   sync() {

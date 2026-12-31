@@ -1,5 +1,5 @@
-// Park pack - static layout of 云栖科技园 (smart tech park). The real 600 x 420 m campus is
-// compressed to a 280 x 200 m board with the same programme and proportions: a U-shaped park
+// Park pack - static layout of 蓝枫科技园 (smart tech park). A fictional campus with
+// typical proportions on a 280 x 200 m board: a U-shaped park
 // road (east / north / west legs, 7.5 m, two lanes) with a red bike lane on its outer side,
 // two plate-recognition gates on the south edge, three garage ramps, a central lake with a
 // fountain, six curtain-wall towers, two R&D blocks, a canteen and three apartment slabs.
@@ -22,7 +22,7 @@ export const BLD = {
   A1: { x: -40, z: 54, w: 33, d: 24, ry: 0, floors: 24, name: 'A1 总部大楼', kind: 'tower' },
   T2: { x: 78, z: 6, w: 24, d: 30, ry: -Math.PI / 2, floors: 22, name: 'A2 研发总部', kind: 'tower' },
   T3: { x: -52, z: -44, w: 24, d: 26, ry: 0, floors: 18, name: 'B1 办公楼', kind: 'tower' },
-  T4: { x: -12, z: -44, w: 24, d: 26, ry: 0, floors: 26, name: 'B2 云栖中心', kind: 'tower' },
+  T4: { x: -12, z: -44, w: 24, d: 26, ry: 0, floors: 26, name: 'B2 蓝枫中心', kind: 'tower' },
   T5: { x: 28, z: -44, w: 24, d: 26, ry: 0, floors: 20, name: 'B3 办公楼', kind: 'tower' },
   T6: { x: -78, z: 6, w: 24, d: 30, ry: Math.PI / 2, floors: 16, name: 'A3 创新大厦', kind: 'tower' },
   RW: { x: -92, z: -44, w: 36, d: 16, ry: 0, floors: 5, name: 'C1 研发楼', kind: 'lab' },
@@ -80,6 +80,9 @@ const R = (o) => ({ ...o })
 export const ground = [
   // plaza paving inside the U road (kerb 0.15): lake and open ramp parts cut out
   { id: 'plaza', mat: 'paving', x: 0, z: (NZ + 100) / 2, w: IN * 2, d: 100 - NZ, y: PAVE_Y, t: 0.15, holes: [LAKE_PIT, ...RAMPS.map((r) => rampRect(r, 0.05, RAMP.open, 0.4))] },
+  // granite axis from the gate plaza to the lake, bands across the south plaza
+  { mat: 'granite', x: 0, z: 69.5, w: 10, d: 61, y: 0.156, t: 0.006 },
+  ...[42, 56, 70, 84].map((z) => ({ mat: 'granite', x: 0, z, w: 128, d: 0.9, y: 0.155, t: 0.005 })),
   // grass verges between the bike lane and the board edge (east / west / north)
   { mat: 'grass', x: (OUT + BIKE_W + 140) / 2, z: 4.3, w: 140 - OUT - BIKE_W, d: 191.4, y: 0.12, t: 0.12 },
   { mat: 'grass', x: -(OUT + BIKE_W + 140) / 2, z: 4.3, w: 140 - OUT - BIKE_W, d: 191.4, y: 0.12, t: 0.12 },

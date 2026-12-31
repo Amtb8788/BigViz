@@ -38,7 +38,7 @@ function armMaterial() {
 }
 
 /** Gate island at the road axis; local +z = south (outbound side). rig.armIn / armOut lift. */
-export function parkGate({ sign = '云栖科技园' } = {}) {
+export function parkGate({ sign = '蓝枫科技园' } = {}) {
   const g = new THREE.Group()
   const I = GATE.island / 2
   const solid = [[0, 0.09, 0, GATE.island, 0.18, 10]]
@@ -76,9 +76,9 @@ export function parkGate({ sign = '云栖科技园' } = {}) {
   const cx = ROAD.half + BIKE_W + 1.25
   for (const x of [-cx, cx]) for (const z of [-2.2, 2.2]) solid.push([x, 3.3, z, 0.7, 6.6, 0.7])
   solid.push([0, 6.85, 0, cx * 2 + 1.4, 0.5, 6.4])
-  alu.push([0, 7.35, 0, cx * 2 + 2.2, 0.5, 7.6])
+  alu.push([0, 7.7, 0, cx * 2 + 2.2, 1.2, 7.6])
   g.add(boxes([[0, 6.57, 0, cx * 2 - 0.6, 0.04, 5.6]], M.lamp('#fff3dc', 1.2), { cast: false }))
-  g.add(plane(cx * 1.6, 1.0, signMaterial(sign, { k: 1.6, sub: 'YUNQI TECH PARK' }), { y: 6.9, z: 3.24 }))
+  g.add(plane(5.6, 1.05, signMaterial(sign, { k: 1.6, sub: 'LANFENG TECH PARK' }), { y: 7.7, z: 3.83 }))
   g.add(boxes(solid, M.stone()), boxes(dark, M.aluDark()), boxes(alu, M.alu()))
   // stop line + "减速慢行" on the inbound lane
   g.add(boxes([[ROAD.lane, 0.07, GATE.armIn - 1.6, 3.2, 0.02, 0.35]], colorMat('#e4e2da', 0.6), { cast: false }))

@@ -65,6 +65,11 @@ export class World {
     this.signals[name] = (this.signals[name] || 0) + n
   }
 
+  /** forget pending signals nobody took */
+  drop(name) {
+    this.signals[name] = 0
+  }
+
   /** consume one pending signal; true if there was one */
   take(name) {
     if (this.signals[name] > 0) {

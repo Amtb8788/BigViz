@@ -1,148 +1,106 @@
-// Scene pack: 智慧园区 (from scenes/_template): a small site with one road, one building, a few agents, 2 shots and
-// 3 twin devices. `node ../../scripts/new-scene.mjs <id> "<name>"` copies this folder to
-// scenes/<id>/ (sets meta.id and the display name) and registers it in scenes/index.js.
-// Everything is data; see scenes/construction/ for the full reference pack.
-// Coordinates in metres, +x east, +z south (toward the default camera).
+// Scene pack: 智慧园区. A tech park round a lake: six office towers, labs, canteen, apartments,
+// plate-recognition gates, garage ramps, staff, guards and two inspection robot dogs.
+// Data only; the prefabs live next to this file.
+
+import { registerPrefab } from '../../prefabs/index.js'
+import { BOARD, PAVE_Y, BLD, GATES, RAMPS, LAKE, terrain, ground, roads, localSize, CAMERA_BOUNDS } from './layout.js'
+import { parkTower, parkLab, parkCanteen, parkApartment, homeMats } from './buildings.js'
+import { smartPole, bikeDock, metroExit, parkSign, flagpoles, bikeLane } from './furniture.js'
+import { parkGate, parkRamp, parkRailing } from './gates.js'
+import { parkLake, upgradeWater } from './lake.js'
+import { planting } from './planting.js'
+import { people } from './people.js'
+import { traffic, bindTraffic, driveTraffic } from './traffic.js'
+import { shots, storyboards, autoDirector } from './shots.js'
+import { SCENE_DEVICES } from './devices.js'
 
 const PI = Math.PI
-const BLDG = { x: -6, z: -4, w: 16, d: 10 }
+const prefabs = { parkTower, parkLab, parkCanteen, parkApartment, smartPole, bikeDock, metroExit, parkSign, flagpoles, bikeLane, parkGate, parkRamp, parkRailing, parkLake }
+for (const [name, make] of Object.entries(prefabs)) registerPrefab(name, { make, animator: null, kind: 'structure' })
 
-// ---------------------------------------------------------------- layout
-const board = { w: 64, d: 48 }
+// ---------------------------------------------------------------- buildings
+const LOOK = {
+  A1: { tint: 'silver', lobby: 'full', crown: 'setback', sign: '蓝枫科技', outline: true, seed: 1 }, T2: { tint: 'blue', crown: 'fins', seed: 2, outline: true }, T3: { tint: 'green', seed: 3 },
+  T4: { tint: 'silver', crown: 'fins', mast: true, sign: '蓝枫中心', outline: true, seed: 5 }, T5: { tint: 'blue', seed: 6 }, T6: { tint: 'green', crown: 'setback', seed: 7 },
+  RW: { seed: 2 }, RE: { seed: 3 }, CT: { seed: 4 }, AP1: { seed: 5 }, AP2: { seed: 6, wall: '#d6cfc2' }, AP3: { seed: 7 }
+}
+const PREFAB = { tower: 'parkTower', lab: 'parkLab', canteen: 'parkCanteen', apartment: 'parkApartment' }
+const buildings = Object.entries(BLD).map(([id, b]) => ({
+  id: `bld-${id}`, prefab: PREFAB[b.kind], name: b.name, x: b.x, y: PAVE_Y, z: b.z, ry: b.ry, params: { ...localSize(b), floors: b.floors, ...LOOK[id] },
+  solid: true, info: { role: `${b.floors} 层`, ring: Math.max(b.w, b.d) * 0.6 }
+}))
 
-const ground = [
-  { id: 'site', mat: 'soil', x: -2, z: -4, w: 44, d: 26, y: 0.02 },
-  { mat: 'concrete', x: 14, z: 5, w: 4, d: 10, y: 0.035 },
-  // sidewalk south of the road
-  { mat: 'paving', x: 0, z: 21.5, w: 64, d: 3, y: 0.15 }
+const structures = [
+  { id: 'lake', prefab: 'parkLake', name: '中心湖', x: LAKE.x, z: LAKE.z, info: false },
+  ...GATES.map((g) => ({ id: g.id, prefab: 'parkGate', name: g.name, x: g.x, z: g.z, info: { role: '车牌识别道闸', ring: 7 } })),
+  ...RAMPS.map((r) => ({ id: r.id, prefab: 'parkRamp', name: r.name, x: r.x, z: r.z, ry: Math.atan2(r.dir[0], r.dir[1]), params: { sign: `地下车库 ${r.name.slice(-2)}` }, info: { role: '车库出入口', ring: 6 } }))
 ]
 
-// one east-west street + a site access stub to the yard (dead ends offE / offW are entries)
-const roads = {
-  lane: 2,
-  nodes: { offW: [-32, 16], rW: [-16, 16], rM: [14, 16], offE: [32, 16], gate: [14, 10], yard: [14, 2] },
-  edges: [
-    ['offW', 'rW'], ['rW', 'rM'], ['rM', 'offE'],
-    ['rM', 'gate', { lane: 0, site: true, width: 6, dashes: false }],
-    ['gate', 'yard', { lane: 0, site: true, surface: false }]
-  ]
-}
+// ---------------------------------------------------------------- street furniture
+const poles = []
+for (const s of [-1, 1]) for (let z = -72; z <= 80; z += 19) if (Math.abs(z - 46) > 7) poles.push([s * 120.6, z, s * Math.PI / 2])
+for (let x = -105; x <= 105; x += 21) if (Math.abs(x - 59.5) > 7) poles.push([x, -80.6, Math.PI])
+const lanePoles = [-80, -22, 18, 62].map((x) => [x, -25, 0]).concat([[-20, 74, Math.PI], [20, 74, Math.PI], [62, 30, -Math.PI / 2], [-62, 26, Math.PI / 2]])
 
-const places = {
-  door: { x: BLDG.x, z: BLDG.z + BLDG.d / 2 + 1.5, yaw: PI },
-  office: { x: -20, z: 2 },
-  stack: { x: 8, z: -2 },
-  walkW: { x: -30, z: 21.5 },
-  walkE: { x: 30, z: 21.5 }
-}
-
+const E = 129.75
 const props = [
-  { type: 'cone', line: { from: [10, 10], to: [10, 2], n: 4 } },
-  { type: 'container', x: -20, z: -12, params: { color: '#2f66b3' } },
-  { type: 'bricks', at: [[6, -2], [8, -2], [7, -4]] }
+  { type: 'smartPole', y: 0.12, at: poles, params: { screen: false } },
+  { type: 'smartPole', y: PAVE_Y, at: lanePoles, params: { h: 7, arm: 1.6 } },
+  { type: 'bikeDock', y: 0, at: [[-22, -31.6, 0], [18, -31.6, 0]], params: { n: 14 } },
+  { type: 'bikeDock', y: 0, x: 62, z: 47, ry: -Math.PI / 2, params: { n: 16, seed: 5 } },
+  { type: 'metroExit', x: -14, z: 97, ry: Math.PI, params: { exit: 'A' } },
+  { type: 'parkSign', x: 78, z: 92, y: PAVE_Y }, { type: 'parkSign', x: -78, z: 92, y: PAVE_Y },
+  { type: 'planter', y: PAVE_Y, at: [[-9, 62, PI / 2], [9, 62, PI / 2], [-9, 78, PI / 2], [9, 78, PI / 2], [-9, 92, PI / 2], [9, 92, PI / 2]], params: { w: 6, d: 1.8 } },
+  { type: 'flagpoles', x: -40, z: 78, y: PAVE_Y },
+  { type: 'bikeLane', params: { rects: [[E, -88, E + 1.6, 100], [-E - 1.6, -88, -E, 100], [-E, -91.35, E, -89.75]], marks: [] } },
+  { type: 'parkRailing', params: { runs: [[[139.4, -99], [139.4, 99]], [[-139.4, -99], [-139.4, 99]], [[-139.4, -99], [139.4, -99]], [[-118, 99], [-26, 99]], [[26, 99], [118, 99]]] } }
 ]
-// ---------------------------------------------------------------- entities
-const building = {
-  id: 'office', prefab: 'building', name: 'Office block', x: BLDG.x, z: BLDG.z,
-  params: { w: BLDG.w, d: BLDG.d, floors: 4, fh: 3.3, seed: 2, scaffoldSides: [0, 1] },
-  info: { role: 'Main structure · 4 floors', ring: 11 }
-}
 
-const foreman = {
-  id: 'foreman', prefab: 'worker', name: 'Foreman', x: -18, z: 2, params: { role: 'foreman', seed: 1 },
-  info: { role: 'Site foreman' },
-  agent: { walkSpeed: 1.4, plans: [{ id: 'patrol', steps: [
-    { do: 'walk', to: 'door' }, { do: 'anim', anim: 'clipboard', t: [3, 5] },
-    { do: 'walk', to: 'stack' }, { do: 'anim', anim: 'point', t: 2, say: 'Unload here', sayChance: 0.4 },
-    { do: 'walk', to: 'office' }, { do: 'wait', t: [2, 4] }
-  ] }] }
-}
-
-const mason = {
-  id: 'mason', prefab: 'worker', name: 'Mason', x: 6, z: -4, params: { seed: 2, shirt: '#e8b23a' },
-  info: { role: 'Bricklayer' },
-  agent: { plans: [{ id: 'work', steps: [
-    { do: 'walk', to: 'stack' }, { do: 'carry', item: 'box' },
-    { do: 'walk', to: { x: 1, z: -2 } }, { do: 'carry', item: null },
-    { repeat: [2, 3], steps: [{ do: 'anim', anim: 'hammer', t: [2, 3] }, { do: 'wait', t: 0.5 }] }
-  ] }] }
-}
-
-// delivery van: enters on the east kerb lane, drives into the yard, unloads, leaves west
-const van = {
-  id: 'van', prefab: 'car', name: 'Delivery van', params: { type: 'van', color: '#eef0ee' },
-  info: { role: 'Deliveries' },
-  agent: { maxSpeed: 6, plans: [{ id: 'deliver', spawn: { place: 'offE', yaw: -PI / 2, hidden: true }, steps: [
-    { do: 'hide' }, { do: 'wait', t: [2, 6] },
-    { do: 'roadEnter', at: 'offE', clear: 8 },
-    { do: 'drive', to: 'yard' },
-    { do: 'wait', t: 6, label: 'Unloading' },
-    { do: 'drive', to: 'offW' }, { do: 'hide' }
-  ] }] }
-}
-
-const walker = {
-  id: 'ped-1', prefab: 'civilian', name: 'Pedestrian', params: { seed: 9, shirt: '#2f66b3' }, info: { role: 'Passer-by' },
-  agent: { plans: [{ id: 'stroll', spawn: 'walkW', steps: [
-    { do: 'walk', to: 'walkE', speed: [1.1, 1.4] }, { do: 'anim', anim: 'phone', t: 3, chance: 0.5 }, { do: 'walk', to: 'walkW' }
-  ] }] }
-}
-
-const trees = [[-26, -14], [24, -14], [-26, 8]].map(([x, z], i) => ({ id: `tree-${i}`, prefab: 'tree', x, z, params: { kind: 'round', h: 5, seed: 20 + i }, info: false }))
-// ---------------------------------------------------------------- progress over days (continuous curves)
-const progress = {
-  target: 'office',
-  curves: {
-    found: [[1.0, 0], [1.6, 1]],
-    floors: [[1.6, 0], [2.4, 1], [3.2, 2], [4.0, 3], [4.8, 4]],
-    facade: [[3.0, 0], [5.2, 4]],
-    windows: [[3.4, 0], [5.6, 4]],
-    scaffold: [[1.8, 0], [2.0, 2], [4.8, 4], [5.6, 0]],
-    lit: [[5, 0], [6, 1]],
-    roof: [[4.75, 0], [4.8, 1]],
-    lobby: [[5.6, 0], [5.65, 1]]
+// ---------------------------------------------------------------- hooks
+let live = null
+const hooks = {
+  setup(ctx, engine) {
+    const lake = ctx.world.get('lake').rig
+    const quality = engine.stage.quality
+    if (engine.style === 'realistic') upgradeWater(lake, quality)
+    live = { lake, ends: bindTraffic(ctx), size: { v: 0 } }
   },
-  events: [
-    { day: 1.6, text: 'Foundation done', icon: '◆', shot: 'overview' },
-    { day: 4.8, text: 'Topped out', icon: '★', shot: 'orbit' }
-  ]
-}
-
-// ---------------------------------------------------------------- camera
-const shots = [
-  { id: 'overview', name: 'Overview', sub: '45° view', type: 'static', pos: [52, 48, 64], look: [-2, 2, 2], fov: 32 },
-  { id: 'orbit', name: 'Orbit', sub: 'slow orbit', type: 'orbit', center: [-4, 5, -2], radius: 52, height: 34, speed: 0.06, start: 0.7, fov: 34 }
-]
-const storyboards = [
-  { id: 'tour', name: 'Tour 16s', letterbox: true, segments: [
-    { shot: 'overview', t: 8, day: 3.4, speed: 1, lockHour: 10, caption: '智慧园区', sub: 'Living Diorama' },
-    { shot: 'orbit', t: 8, day: 5.7, lockHour: 17, caption: 'Day 6', sub: 'Topped out' }
-  ] }
-]
-
-// ---------------------------------------------------------------- digital twin (devices attach to node ids)
-const twin = {
-  adapter: { type: 'mock', seed: 3, interval: 1, alarmRate: 0.2 },
-  prefix: 'site',
-  zones: [{ id: 'zone.gate', name: 'Gate', x: 14, z: 10 }],
-  devices: [
-    { id: 'env-gate', type: 'envSensor', name: 'Dust / noise · gate', attachTo: 'zone.gate', offset: [3, 3, 0], visual: { prop: 'pm25' } },
-    { id: 'hm-foreman', type: 'helmet', name: 'Helmet · foreman', attachTo: 'foreman', offset: [0, 2.15, 0], visual: { prop: 'hr' } },
-    { id: 'em-f1', type: 'electricMeter', name: '1F meter', attachTo: 'office.F1.S1', offset: [-1.5, 1.5, 0] }
-  ]
+  update(ctx, dt, engine) {
+    if (!live) return
+    const { lake } = live
+    const night = engine.env.night, hour = ctx.clock.hour
+    lake.frame++
+    if (lake.mirror) {
+      const u = lake.mirror.material.uniforms
+      u.time.value += dt * 0.55
+      // the mirror shader has its own sun: follow the real one, dim at night
+      u.sunDirection.value.copy(engine.stage.sun.position).sub(engine.stage.sun.target.position).normalize()
+      u.sunColor.value.copy(engine.stage.sun.color).multiplyScalar(1 - night * 0.95)
+      u.waterColor.value.copy(lake.dayWater).multiplyScalar(1 - night * 0.85)
+    }
+    lake.fountain.update(dt, { on: hour > 7 && hour < 22.5, night, viewH: engine.stage.renderer.domElement.height, hue: (ctx.clock.elapsed * 0.03) % 1, wind: ctx.weather.mix.wind || 0 })
+    lake.lamps.emissiveIntensity = night * 2.4
+    // offices empty out in the evening, homes light up and go dark after midnight
+    engine.env.windowsLit = hour > 6 && hour < 20 ? 0.9 : hour < 23 && hour >= 20 ? 0.6 : 0.2
+    const home = night * (hour >= 17 && hour < 23.5 ? 1 : 0.12)
+    for (const m of homeMats) m.emissiveIntensity = home * 1.3
+    driveTraffic(ctx, live.ends, dt)
+  },
+  jump() { live?.lake.fountain.clear() },
+  dispose() { live = null }
 }
 
 export default {
-  meta: { id: 'park', title: '智慧园区', subtitle: 'Living Diorama scene pack', eyebrow: 'LIVING DIORAMA', seed: 3, watermark: '智慧园区 · Living Diorama' },
-  board,
-  // 'diorama' (desk + tilt-shift) | 'realistic'; ?style= overrides
-  style: 'diorama',
-  desk: { seed: 3, plaque: { title: '智慧园区', subtitle: 'Scale 1:200' } },
-  clock: { dayStart: 1, dayEnd: 6, secondsPerDay: 40, daylight: 0.72, startDay: 3.4 },
-  camera: { home: 'overview', bounds: { x: 36, z: 28 }, minDist: 8, maxDist: 220 },
-  ground, roads, places, props,
-  entities: [building, foreman, mason, van, walker, ...trees],
-  progress, shots, storyboards, autoDirector: { milestone: (m) => m.shot || 'overview' },
-  twin,
+  meta: { id: 'park', title: '蓝枫科技园', subtitle: '智慧园区 · 实景孪生', eyebrow: 'SMART PARK', seed: 21, watermark: '蓝枫科技园' },
+  board: BOARD,
+  paveY: PAVE_Y + 0.05,
+  style: 'realistic',
+  desk: { seed: 3, plaque: { title: '蓝枫科技园', subtitle: 'Scale 1:500' } },
+  clock: { dayStart: 1, dayEnd: 8, secondsPerDay: 240, daylight: 0.72, startDay: 1.42, loop: true },
+  camera: { home: 'overview', bounds: CAMERA_BOUNDS, minDist: 3, maxDist: 360 },
+  terrain, ground, roads, places: {}, props,
+  entities: [...buildings, ...structures, ...planting, ...people, ...traffic],
+  shots, storyboards, autoDirector, hooks,
+  twin: SCENE_DEVICES,
   weather: 'clear'
 }

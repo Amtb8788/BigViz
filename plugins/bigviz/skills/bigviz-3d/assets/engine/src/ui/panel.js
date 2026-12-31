@@ -1,7 +1,7 @@
 // Title card (top-left) and control panel (top-right): playback, speed, timeline with
 // milestone ticks + day chips, time of day, weather, quality, effects, stats.
 
-import { h } from './dom.js'
+import { h, fill } from './dom.js'
 import { SPEEDS } from '../core/clock.js'
 import { WEATHERS, WEATHER_LABELS } from '../systems/weather.js'
 
@@ -21,7 +21,7 @@ export class Panel {
     const speedBtns = SPEEDS.filter((s) => s > 0).map((s) => h('button.chip', { 'data-speed': s, onclick: () => { E.clock.speed = s; this.sync() } }, `${s}×`))
     this.playBtn = h('button.btn.btn--primary', { 'aria-label': '播放/暂停 (空格)', onclick: () => this.togglePlay() }, '❚❚')
     const range = E.clock
-    this.slider = h('input.timeline__range', { type: 'range', min: range.dayStart, max: range.dayEnd + 0.999, step: 0.01, value: range.day, 'aria-label': '施工进度时间轴' })
+    this.slider = h('input.timeline__range', { type: 'range', min: range.dayStart, max: range.dayEnd + 0.999, step: 0.01, value: range.day, 'aria-label': E.building ? '施工进度时间轴' : '时间轴' })
     this.slider.addEventListener('input', () => { E.jumpTo(+this.slider.value); this.sync() })
     const ticks = h('div.timeline__ticks')
     for (const m of E.scene.progress?.events || []) {
@@ -42,7 +42,7 @@ export class Panel {
     this.stats = h('pre.stats')
     this.body = h('div.panel__body', {},
       h('div.row', {}, this.playBtn, h('div.seg', {}, ...speedBtns)),
-      h('div.label', { text: '施工进度' }),
+      h('div.label', { text: E.building ? '施工进度' : '时间轴' }),
       h('div.timeline', {}, this.slider, ticks),
       chips,
       h('div.label', { text: '时间' }), this.hourSel,
@@ -57,7 +57,7 @@ export class Panel {
     )
     root.append(this.title, this.panel)
     E.perf.onChange(() => this.sync())
-    setInterval(() => this.tick(), 250)
+    E.scope.every(250, () => this.tick())
     this.sync()
   }
 
@@ -91,12 +91,12 @@ export class Panel {
     const b = E.building
     const floors = b ? Math.min(b.rig.N, Math.floor(E.progress.state.floors || 0)) : 0
     const s = E.stats()
-    this.readout.replaceChildren(
+    fill(this.readout,
       h('span.big', { text: `Day ${String(day).padStart(2, '0')}` }),
       h('span.mono', { text: time }),
       h('span', { text: WEATHER_LABELS[E.weather.current] }),
       b ? h('span', { text: `${floors}/${b.rig.N} 层 · ${PHASE_CN[b.phase] || b.phase}` }) : null,
-      h('span', { text: `工人 ${s.workers} · 车辆 ${s.vehicles}` })
+      h('span', { text: `${b ? `工人 ${s.workers}` : `人员 ${s.people}`} · 车辆 ${s.vehicles}` })
     )
     const st = E.perf.stats()
     this.stats.textContent = `FPS ${st.fps} (avg ${st.avg}, min ${st.min})  ${st.ms} ms\n画质 ${st.quality}${E.perf.auto ? ' · 自动' : ''}  DC ${st.calls}  三角 ${(st.triangles / 1000).toFixed(0)}k`

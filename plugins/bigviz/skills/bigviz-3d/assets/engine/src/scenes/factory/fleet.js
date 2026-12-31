@@ -12,11 +12,12 @@ const show = (c, id, v) => { const e = c.world.get(id); if (e) e.object3d.visibl
 // crane-local: bx = world x, tz = world z - RUNWAY.z, hy = hook block height above the floor
 const tz = (z) => z - RUNWAY.z
 const HY = { travel: 9.6, coilStore: 2.8, mandrel: 3.4, truck: 3.85, dieStore: 4.25, dieBolster: 4.5 }
-const move = (bx, z, extra = {}) => ({
-  do: 'tween', set: { bx, tz: tz(z) }, label: '大车 / 小车运行', ...extra,
-  t: (c, e) => Math.max(3, Math.abs((typeof bx === 'function' ? bx(c, e) : bx) - (e.agent.bx ?? 0)) / 1.1 + 1.5, Math.abs(tz(z) - (e.agent.tz ?? 0)) / 0.6 + 1)
+// fast: machine speed factor. A sim day lasts minutes, so long jobs run faster than life
+const move = (bx, z, fast = 1) => ({
+  do: 'tween', set: { bx, tz: tz(z) }, label: '大车 / 小车运行',
+  t: (c, e) => Math.max(3, Math.abs((typeof bx === 'function' ? bx(c, e) : bx) - (e.agent.bx ?? 0)) / 1.1 + 1.5, Math.abs(tz(z) - (e.agent.tz ?? 0)) / 0.6 + 1) / fast
 })
-const hook = (hy, label) => ({ do: 'tween', set: { hy }, t: (c, e) => Math.max(2, Math.abs(hy - (e.agent.hy ?? 9)) / 0.9), label })
+const hook = (hy, label, fast = 1) => ({ do: 'tween', set: { hy }, t: (c, e) => Math.max(2, Math.abs(hy - (e.agent.hy ?? 9)) / 0.9) / fast, label })
 const attach = (payload, fn) => ({ do: 'call', fn: (c, e) => { e.agent.payload = payload; fn?.(c, e); return true } })
 const hold = (t, label) => ({ do: 'wait', t, label })
 
@@ -24,27 +25,28 @@ const hold = (t, label) => ({ do: 'wait', t, label })
 const poolPick = (c) => Math.max(0, COIL_POOL.findIndex((_, i) => hasVis(c, `coil-pool-${i}`)))
 const poolDrop = (c) => Math.max(0, COIL_POOL.findIndex((_, i) => !hasVis(c, `coil-pool-${i}`)))
 const TRUCK_X = [-84.3, -81.9, -79.5]
+const UNLOAD = 1.6
 
-const crane1 = {
+export const crane1 = {
   id: 'crane-1', prefab: 'bridgeCrane', name: '1# 桥式起重机 20 t (钢卷)', x: 0, z: RUNWAY.z,
   info: { role: '起重 · 钢卷上料 / 卸车', desc: '从钢卷库吊运钢卷到开卷机；卸货车进场时优先卸车。', ring: 6 },
   agent: {
     init: { bx: -60, tz: 0, hy: HY.travel, payload: null }, bx: -60, tz: 0, hy: HY.travel,
     plans: [
-      { id: 'unload', preempt: true, interruptible: false, when: { var: { 'coil.truck': [1, 9] } }, steps: [
-        hook(HY.travel, '升钩'),
+      { id: 'unload', preempt: true, interruptible: false, when: { var: { 'coil.truck': [1, 9] }, test: (c, e) => !e.agent.payload }, steps: [
+        hook(HY.travel, '升钩', UNLOAD),
         { repeat: 3, steps: [
           { do: 'set', agent: { k: (c) => 3 - c.world.getVar('coil.truck') } },
-          move((c, e) => TRUCK_X[e.agent.k] ?? -82, -24), hook(HY.truck, '落钩 · 卸车'), hold(2.5, '挂钩'),
-          attach('coil', (c) => c.world.addVar('coil.truck', -1)), hook(HY.travel, '起吊'),
+          move((c, e) => TRUCK_X[e.agent.k] ?? -82, -24, UNLOAD), hook(HY.truck, '落钩 · 卸车', UNLOAD), hold(2.5, '挂钩'),
+          attach('coil', (c) => c.world.addVar('coil.truck', -1)), hook(HY.travel, '起吊', UNLOAD),
           { do: 'set', agent: { k: (c) => poolDrop(c) } },
-          move((c, e) => COIL_POOL[e.agent.k], -20), hook(HY.coilStore, '落钩 · 入库'), hold(2, '摘钩'),
-          attach(null, (c, e) => show(c, `coil-pool-${e.agent.k}`, true)), hook(HY.travel, '起钩')
+          move((c, e) => COIL_POOL[e.agent.k], -20, UNLOAD), hook(HY.coilStore, '落钩 · 入库', UNLOAD), hold(2, '摘钩'),
+          attach(null, (c, e) => show(c, `coil-pool-${e.agent.k}`, true)), hook(HY.travel, '起钩', UNLOAD)
         ] },
         { do: 'log', text: '钢卷卸车完成 3 卷入库', icon: '◎' }
       ] },
       { id: 'feed', steps: [
-        { do: 'waitVar', var: 'coil.feed', max: 0.35, timeout: 160, label: '待命' },
+        { do: 'waitVar', var: 'coil.feed', max: 0.35, label: '待命' },
         { do: 'set', agent: { k: (c) => poolPick(c) } },
         move((c, e) => COIL_POOL[e.agent.k], -20), hook(HY.coilStore, '落钩 · 取卷'), hold(2.5, '挂钩'),
         attach('coil', (c, e) => show(c, `coil-pool-${e.agent.k}`, false)), hook(HY.travel, '起吊'),
@@ -59,30 +61,40 @@ const crane1 = {
   }
 }
 
-// die change at 09:30: old die P3 bolster -> storage, new die storage -> bolster
+// die change, ordered by index.js (var die.order): the die on the P3 bolster goes to the empty
+// storage place, the one waiting in the other place comes back. The press line keeps running
+// until the crane has arrived and asks for the bolster (die.roll).
 const BOLSTER = { x: 10, z: -26 + 5.2 }
-const crane2 = {
+const SWAP = 2.5
+const STORE = [{ id: 'die-old', x: 64 }, { id: 'die-new', x: 70 }]
+const go2 = (x, z) => move(x, z, SWAP)
+const hook2 = (hy, label) => hook(hy, label, SWAP)
+const store = (k) => (c, e) => STORE[e.agent[k]].x
+const showStore = (k, v) => (c, e) => show(c, STORE[e.agent[k]].id, v)
+
+export const crane2 = {
   id: 'crane-2', prefab: 'bridgeCrane', name: '2# 桥式起重机 20 t (模具)', x: 0, z: RUNWAY.z,
   info: { role: '起重 · 模具更换', desc: '09:30 冲压线 P3 换模：移动台车开出后吊走旧模、吊入新模。', ring: 6 },
   agent: {
     init: { bx: 60, tz: tz(-30), hy: HY.travel, payload: null }, bx: 60, tz: tz(-30), hy: HY.travel,
     plans: [
-      { id: 'dieChange', preempt: true, interruptible: false, when: { hour: [9.5, 9.95], var: { 'die.done': [0, 0] } }, steps: [
+      { id: 'dieChange', preempt: true, interruptible: false, when: { var: { 'die.order': [1, 1] } }, steps: [
         { do: 'log', text: 'P3 开始换模 (SMED)', icon: '⚙' },
-        hook(HY.travel, '升钩'), move(BOLSTER.x, -18.6),
+        { do: 'set', agent: { free: (c) => (hasVis(c, 'die-old') ? 1 : 0), next: (c) => (hasVis(c, 'die-old') ? 0 : 1) } },
+        hook2(HY.travel, '升钩'), go2(BOLSTER.x, -18.6),
         { do: 'set', var: { 'die.roll': 1 } },
-        { do: 'waitVar', var: 'die.rolled', min: 0.99, timeout: 120, label: '等待台车开出' },
-        move(BOLSTER.x, BOLSTER.z), hook(HY.dieBolster, '落钩 · 挂旧模'), hold(4, '挂吊具'),
-        attach('die', (c) => show(c, 'p3-lowdie', false)), hook(HY.travel, '起吊旧模'),
-        move(BOLSTER.x, -18.6), move(64, -18.6), move(64, -30), hook(HY.dieStore, '落钩 · 旧模入库'), hold(3, '摘钩'),
-        attach(null, (c) => show(c, 'die-old', true)), hook(HY.travel, '起钩'),
-        move(70, -30), hook(HY.dieStore, '落钩 · 挂新模'), hold(4, '挂吊具'),
-        attach('die', (c) => show(c, 'die-new', false)), hook(HY.travel, '起吊新模'),
-        move(70, -18.6), move(BOLSTER.x, -18.6), move(BOLSTER.x, BOLSTER.z), hook(HY.dieBolster, '落钩 · 新模就位'), hold(4, '摘钩'),
-        attach(null, (c) => show(c, 'p3-lowdie', true)), hook(HY.travel, '起钩'), move(BOLSTER.x, -18.6),
+        { do: 'waitVar', var: 'die.rolled', min: 0.99, label: '等待台车开出' },
+        go2(BOLSTER.x, BOLSTER.z), hook2(HY.dieBolster, '落钩 · 挂旧模'), hold(3, '挂吊具'),
+        attach('die', (c) => show(c, 'p3-lowdie', false)), hook2(HY.travel, '起吊旧模'),
+        go2(BOLSTER.x, -18.6), go2(store('free'), -18.6), go2(store('free'), -30), hook2(HY.dieStore, '落钩 · 旧模入库'), hold(2, '摘钩'),
+        attach(null, showStore('free', true)), hook2(HY.travel, '起钩'),
+        go2(store('next'), -30), hook2(HY.dieStore, '落钩 · 挂新模'), hold(3, '挂吊具'),
+        attach('die', showStore('next', false)), hook2(HY.travel, '起吊新模'),
+        go2(store('next'), -18.6), go2(BOLSTER.x, -18.6), go2(BOLSTER.x, BOLSTER.z), hook2(HY.dieBolster, '落钩 · 新模就位'), hold(3, '摘钩'),
+        attach(null, (c) => show(c, 'p3-lowdie', true)), hook2(HY.travel, '起钩'), go2(BOLSTER.x, -18.6),
         { do: 'set', var: { 'die.roll': 0 } },
-        { do: 'waitVar', var: 'die.rolled', max: 0.01, timeout: 120, label: '台车复位' },
-        { do: 'set', var: { 'die.done': 1 } },
+        { do: 'waitVar', var: 'die.rolled', max: 0.01, label: '台车复位' },
+        { do: 'set', var: { 'die.order': 0 } },
         { do: 'log', text: 'P3 换模完成，冲压线恢复生产', icon: '✔' },
         move(60, -30)
       ] },
@@ -233,6 +245,8 @@ export const trucks = [
       kind: 'vehicle', length: 11, maxSpeed: 7, cargo: 3, init: { cargo: 3 }, spawn: { x: -112, z: 0, yaw: PI / 2, hidden: true },
       plans: [{ id: 'deliver', stagger: 30, steps: [
         { do: 'hide' }, { do: 'set', agent: { cargo: 3 } }, { do: 'wait', t: [20, 60], label: '在途' },
+        // three coils only fit when the storage row has room
+        { do: 'waitVar', var: 'coil.stock', max: 1, label: '等待库位' },
         { do: 'roadEnter', at: 'offW' }, { do: 'show' },
         { do: 'drive', to: 'coilBay', speed: 5, label: '进厂 · 钢卷库' },
         { do: 'set', var: { 'coil.truck': 3 } }, { do: 'log', text: '钢卷车到达钢卷库，等待卸车', icon: '🚚' },

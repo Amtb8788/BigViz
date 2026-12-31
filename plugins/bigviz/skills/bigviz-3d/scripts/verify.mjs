@@ -76,7 +76,8 @@ try {
   }
   await page.evaluate(() => { window.__diorama.weather('clear'); window.__diorama.hour(null) })
 
-  // simulation: deterministic stepping (rAF paused) from day 4.6 for 180 sim seconds at 2x
+  // simulation: deterministic stepping (rAF paused) from day 4.6 for 240 sim seconds at 2x
+  // (one mixer cycle can take 190 s when it has to wait for the flatbed)
   const sim = await page.evaluate(() => {
     const D = window.__diorama
     D.pauseLoop()
@@ -86,7 +87,7 @@ try {
     const pos0 = D.entities().filter((e) => e.active).length
     const E = D.engine
     const p0 = [...E.world.all()].filter((e) => e.agent && e.active).map((e) => [e.id, e.agent.x, e.agent.z])
-    D.step(1 / 30, 2700)
+    D.step(1 / 30, 3600)
     const after = D.stats()
     const moved = p0.filter(([id, x, z]) => { const a = E.world.get(id).agent; return Math.hypot(a.x - x, a.z - z) > 1 }).length
     const plans = {}
@@ -97,12 +98,15 @@ try {
   })
   report.sim = sim
   check('agents move', sim.moved >= Math.min(8, sim.agents * 0.4), `${sim.moved}/${sim.agents} agents moved > 1 m`)
-  check('floors rise', sim.after.floors > sim.before.floors, `${sim.before.floors.toFixed(2)} -> ${sim.after.floors.toFixed(2)}`)
-  check('crane lifts happen', sim.after.lifts > sim.before.lifts, `${sim.before.lifts} -> ${sim.after.lifts}`)
-  check('concrete pours happen', sim.after.pours + sim.after.concrete > sim.before.pours + sim.before.concrete, `pours ${sim.before.pours} -> ${sim.after.pours}`)
+  // construction progress: only packs with a rising building report floors
+  if (sim.before.floors !== undefined) {
+    check('floors rise', sim.after.floors > sim.before.floors, `${sim.before.floors.toFixed(2)} -> ${sim.after.floors.toFixed(2)}`)
+    check('crane lifts happen', sim.after.lifts > sim.before.lifts, `${sim.before.lifts} -> ${sim.after.lifts}`)
+    check('concrete pours happen', sim.after.pours + sim.after.concrete > sim.before.pours + sim.before.concrete, `pours ${sim.before.pours} -> ${sim.after.pours}`)
+  }
 
   // FPS sample
-  await page.evaluate(() => { window.__diorama.day(9.3); window.__diorama.hour(15); window.__diorama.shot('orbit', 0); window.__diorama.quality(document.location.search.includes('quality=') ? new URLSearchParams(location.search).get('quality') : 'high') })
+  await page.evaluate(() => { window.__diorama.day(9.3); window.__diorama.hour(15); window.__diorama.shot('orbit', 0) || window.__diorama.shot('overview', 0); window.__diorama.quality(document.location.search.includes('quality=') ? new URLSearchParams(location.search).get('quality') : 'high') })
   await page.waitForTimeout(6000)
   report.fps = await page.evaluate(() => window.__diorama.stats())
   console.log(`fps: ${report.fps.fps} (avg ${report.fps.avg}, min ${report.fps.min}) quality ${report.fps.quality} calls ${report.fps.calls} tris ${report.fps.triangles}`)
