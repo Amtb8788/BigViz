@@ -65,7 +65,7 @@ export class Quads {
 
 /** merged boxes [[cx, cy, cz, w, h, d, ry?], ...] -> one mesh (bottom-origin when base) */
 export function boxes(list, material, { cast = true, base = false } = {}) {
-  if (!list.length) return null
+  if (!list.length) return new THREE.Group()
   const geos = list.map(([x, y, z, w, h, d, ry = 0]) => {
     const g = new THREE.BoxGeometry(w, h, d)
     if (ry) g.rotateY(ry)
@@ -81,7 +81,7 @@ export function boxes(list, material, { cast = true, base = false } = {}) {
 
 /** merged cylinders [[cx, y0, cz, r, h, seg?]] standing on y0 */
 export function cyls(list, material, { cast = true } = {}) {
-  if (!list.length) return null
+  if (!list.length) return new THREE.Group()
   const geos = list.map(([x, y, z, r, h, seg = 12, r2]) => new THREE.CylinderGeometry(r, r2 ?? r, h, seg).translate(x, y + h / 2, z))
   const m = new THREE.Mesh(mergeGeometries(geos, false), material)
   geos.forEach((g) => g.dispose())

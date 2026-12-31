@@ -33,6 +33,7 @@ export class AgentSystem {
       a.step = null
       a.speed = 0
       a.attach = null
+      a.carrying = null
       if (a.init) Object.assign(a, a.init)
       const plan = this._pick(e)
       if (plan) this._start(e, plan, true)

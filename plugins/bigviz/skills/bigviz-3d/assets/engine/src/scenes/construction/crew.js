@@ -128,4 +128,17 @@ const landscapers = [0, 1].map((i) => worker(`garden-${i}`, `绿化工 ${['小�
 ], { shirt: '#3e8a5a' }))
 const electrician = worker('electric', '电工 小郭', '安装 · 路灯', [[14.8, 17]], [ceremony(14), { id: 'lamps', when: { day: [14.8, 16.2] }, spawn: { x: -24, z: 21, yaw: PI }, steps: [{ choose: [[{ do: 'walk', to: { x: -24, z: 21 } }], [{ do: 'walk', to: { x: -12, z: 21 } }], [{ do: 'walk', to: { x: 6, z: 21 } }], [{ do: 'walk', to: { x: 18, z: 21 } }]] }, { do: 'anim', anim: 'drill', t: [5, 7], fx: 'sparks', fxAt: 'hand', fxEvery: 0.25, label: '安装路灯' }] }])
 
-export const crew = [flagman, foreman, surveyor, digCrew(0), digCrew(1), spotter, groundRigger, ...crewDeck, ...crewGround, ...landscapers, electrician]
+// robot dog: circles the haul roads and checks fence, hoist base, rebar yard and cabling
+const trot = (x, z) => ({ do: 'walk', to: { x, z, y: 0.045 }, speed: 1.2 })
+const check = (text, x, z) => [{ do: 'face', to: { x, z } }, { do: 'anim', anim: 'inspect', t: 5 }, { do: 'log', text, icon: '🐕' }]
+const patrolDog = {
+  id: 'dog-1', prefab: 'robotDog', name: '巡检机器狗', params: { tint: '#e0a02a' },
+  info: { role: '安全巡检', desc: '沿场内道路巡检围挡、电梯基座、钢筋堆场和临时用电。', ring: 1 },
+  agent: { walkSpeed: 1.2, plans: [{ id: 'patrol', spawn: { x: 4, z: 14.2, y: 0.045 }, steps: [
+    // x 11.6 / z 5: beside the flatbed's parking place (x 12.2 .. 14.8, z < 2.7)
+    trot(11.6, 14.2), ...check('巡检犬：钢筋堆场整齐', 24, 7.5), trot(11.6, 5), ...check('巡检犬：临边防护完好', 8, 0), trot(11.6, 14.2),
+    trot(-12, 14.2), ...check('巡检犬：施工电梯基座正常', -18.4, 0), trot(4, 14.2)
+  ] }] }
+}
+
+export const crew = [patrolDog, flagman, foreman, surveyor, digCrew(0), digCrew(1), spotter, groundRigger, ...crewDeck, ...crewGround, ...landscapers, electrician]

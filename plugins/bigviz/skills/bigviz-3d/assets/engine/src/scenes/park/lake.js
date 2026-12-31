@@ -66,9 +66,10 @@ export function upgradeWater(rig, quality = 'high') {
   if (quality === 'low' || !rig.water) return null
   const geo = rig.water.geometry
   const res = quality === 'high' ? 1024 : 512
-  const w = new Water(geo, { textureWidth: res, textureHeight: res, waterNormals: waterNormals(), sunDirection: new THREE.Vector3(0.4, 0.8, 0.3), sunColor: 0xfff2dd, waterColor: 0x0e2a33, distortionScale: 2.6, fog: true, alpha: 1 })
+  const w = new Water(geo, { textureWidth: res, textureHeight: res, waterNormals: waterNormals(), sunDirection: new THREE.Vector3(0.4, 0.8, 0.3), sunColor: 0xfff2dd, waterColor: 0x173a40, distortionScale: 0.9, fog: true, alpha: 1 })
   w.material.uniforms.size.value = 5.5
   w.receiveShadow = true
+  rig.dayWater = w.material.uniforms.waterColor.value.clone()
   w.name = 'lake.water'
   // one mirror render per frame (GTAO / thumbnails would re-trigger it)
   const before = w.onBeforeRender

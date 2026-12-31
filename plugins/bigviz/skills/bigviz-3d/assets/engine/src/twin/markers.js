@@ -123,8 +123,8 @@ export class DeviceMarkers {
   _occluder() {
     const tw = this.twin
     const r = tw.E.building?.rig
-    if (!r) return null
     const I = tw.interior
+    if (!r || (I.active && I.view.id !== tw.E.building.id)) return null
     const floors = I.active ? I.floor : Math.min(r.N, Math.floor(tw.E.progress.state.floors || 0))
     if (floors < 1) return null
     r.root.updateWorldMatrix(true, false)
@@ -148,7 +148,9 @@ export class DeviceMarkers {
     for (const it of this.items.values()) {
       const d = it.d
       const node = tw.hostOf(d)
-      const on = this.enabled && !this.hiddenTypes.has(d.type) && !!node && M.shown(node)
+      // inside a building only its own devices (and the selected one) are of interest
+      const inside = !tw.interior.active || !tw.interior.view.finished || this.selected === d.id || M.floorOf(node).building?.id === tw.interior.view.id
+      const on = inside && this.enabled && !this.hiddenTypes.has(d.type) && !!node && M.shown(node)
       if (!on) { it.root.visible = it.shown = false; continue }
       tw.devicePos(d, node, it.pos)
       const v = tw.store.visual(d.id)

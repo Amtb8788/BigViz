@@ -13,10 +13,11 @@ const SIDE_CN = ['南立面', '东立面', '北立面', '西立面']
 const KIND = { walker: 'person', vehicle: 'vehicle', machine: 'machine', prop: 'prop' }
 
 export class TwinModel {
-  /** @param {object} engine  @param {{ zones?: object[], interior?: object }} cfg */
-  constructor(engine, cfg = {}) {
+  /** @param {object} engine  @param {{ zones?: object[], interior?: object }} cfg  @param {Map<string, object>} views buildings with floors, by entity id */
+  constructor(engine, cfg = {}, views = new Map()) {
     this.E = engine
     this.cfg = cfg
+    this.views = views
     this.nodes = new Map()
     this.byPath = new Map()
     this.interiors = []
@@ -48,6 +49,8 @@ export class TwinModel {
   }
 
   _entity(e) {
+    const view = this.views.get(e.id)
+    if (view?.finished) return this._floors(e, view)
     const kind = e.prefab === 'building' ? 'building' : KIND[e.kind] || 'entity'
     const n = this._node({ id: e.id, seg: e.id, kind, name: e.name || e.id, entity: e, obj: e.object3d, tag: false }, this.root)
     if (kind === 'building') return this._building(n, e)
@@ -57,6 +60,19 @@ export class TwinModel {
       this._node({ id: `${e.id}.${k}`, seg: k, kind: 'component', name: `${e.name} · ${PART_CN[k] || k}`, entity: e, obj: o, tag: false }, n)
     }
   }
+  /** finished building: floors and rooms are plain data, their node is the floor's anchor */
+  _floors(e, view) {
+    const bn = this._node({ id: e.id, seg: e.id, kind: 'building', name: e.name || e.id, entity: e, obj: view.group, view, tag: false }, this.root)
+    for (const l of view.levels) {
+      const f = l.index
+      const at = { entity: e, obj: view.anchors[f], floor: f, tag: false }
+      const fn = this._node({ id: `${e.id}.F${f + 1}`, seg: `F${f + 1}`, kind: 'floor', name: `${f + 1} 层　${l.title}`, level: l, ...at }, bn)
+      for (const r of [...l.plan.rooms, l.plan.corridor]) {
+        if (r) this._node({ id: `${fn.id}.${r.key}`, seg: r.key, kind: r.kind, name: r.name, room: r, local: [r.x, 0, r.z], ...at }, fn)
+      }
+    }
+  }
+
   _building(bn, e) {
     const r = e.rig
     this.building = bn
@@ -100,6 +116,7 @@ export class TwinModel {
     if (!node) return out.set(0, 0, 0)
     if (offset) out.set(offset[0] || 0, offset[1] || 0, offset[2] || 0)
     else out.set(0, 0, 0)
+    if (node.local) { out.x += node.local[0]; out.y += node.local[1]; out.z += node.local[2] }
     if (node.obj) {
       node.obj.updateWorldMatrix(true, false)
       return out.applyMatrix4(node.obj.matrixWorld)

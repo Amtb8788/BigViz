@@ -23,6 +23,8 @@ export const DEFAULT_TOPIC = 'site/{device}/telemetry'
 export function evaluate(spec, value, prev = 'ok') {
   if (value == null || Number.isNaN(value)) return prev
   if (spec.states) return spec.states[String(value)] || 'ok'
+  // a fault text such as "N/A" says nothing about the value, so it must not clear an alarm
+  if (typeof value === 'string') return prev
   if (typeof value !== 'number') return 'ok'
   const span = (spec.max ?? 100) - (spec.min ?? 0)
   const hy = spec.hyst ?? span * 0.02
@@ -32,6 +34,18 @@ export function evaluate(spec, value, prev = 'ok') {
   if (spec.warn != null && held(spec.warn, 1, 'warn')) return 'warn'
   if (spec.warnLow != null && held(spec.warnLow, -1, 'warn')) return 'warn'
   return 'ok'
+}
+
+/**
+ * One value as sent by a device: undefined = not usable. Many gateways send numbers as text,
+ * which would never reach a threshold; objects and arrays cannot be shown.
+ */
+export function cleanValue(spec, v) {
+  if (v === null || typeof v === 'boolean') return v
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined
+  if (typeof v !== 'string') return undefined
+  const numeric = !spec.states && ['unit', 'min', 'max', 'warn', 'alarm', 'warnLow', 'alarmLow'].some((k) => spec[k] != null && spec[k] !== '')
+  return numeric && v.trim() && Number.isFinite(+v) ? +v : v
 }
 
 export function worst(levels) {
@@ -74,9 +88,11 @@ export function visualState(device, values, levels, online = true) {
 export class TwinStore {
   /**
    * @param {import('./devices.js').DeviceRegistry} registry
-   * @param {{ bindings?: object[], history?: number, alarmHistory?: number, staleAfter?: number, now?: () => number }} opts
+   * @param {{ bindings?: object[], history?: number, alarmHistory?: number, staleAfter?: number, online?: boolean, now?: () => number }} opts
    */
   constructor(registry, opts = {}) {
+    /** state of a device before its first message; real devices count as offline until then */
+    this.online = opts.online ?? true
     this.reg = registry
     this.histN = opts.history ?? 120
     this.alarmLog = new Ring(opts.alarmHistory ?? 200)
@@ -90,10 +106,22 @@ export class TwinStore {
     for (const d of registry.all()) this._st(d.id)
   }
 
+  /** devices that come and go while the scene runs */
+  track(id) { this._st(id) }
+  forget(id) {
+    this.state.delete(id)
+    for (const [key, a] of this.active) {
+      if (a.device !== id) continue
+      a.cleared = this.now()
+      this.active.delete(key)
+      this._emit('clear', a)
+    }
+  }
+
   _st(id) {
     let s = this.state.get(id)
     if (!s) {
-      s = { values: {}, levels: {}, hist: {}, t: null, online: true }
+      s = { values: {}, levels: {}, hist: {}, t: null, online: this.online }
       this.state.set(id, s)
     }
     return s
@@ -131,9 +159,11 @@ export class TwinStore {
     if (!d || !vals || typeof vals !== 'object') return 0
     const s = this._st(id)
     let n = 0
-    for (const [k, v] of Object.entries(vals)) {
+    for (const [k, raw] of Object.entries(vals)) {
       const spec = d.props[k]
       if (!spec || k === 'ts') continue
+      const v = cleanValue(spec, raw)
+      if (v === undefined) continue
       s.values[k] = v
       if (typeof v === 'number' || typeof v === 'boolean') (s.hist[k] ||= new Ring(this.histN)).push(typeof v === 'boolean' ? +v : v)
       const prev = s.levels[k] || 'ok'
@@ -203,7 +233,9 @@ export class TwinStore {
   visual(id) {
     const d = this.reg.get(id)
     const s = this._st(id)
-    return visualState(d, s.values, s.levels, s.online)
+    const v = visualState(d, s.values, s.levels, s.online)
+    // never heard of yet: a quiet grey marker, unlike a device that dropped out
+    return s.t == null && !s.online ? { ...v, level: 'offline', beacon: 0 } : v
   }
 
   /** active alarms, worst first then newest */

@@ -1,148 +1,161 @@
-// Scene pack: 智慧工厂 (from scenes/_template): a small site with one road, one building, a few agents, 2 shots and
-// 3 twin devices. `node ../../scripts/new-scene.mjs <id> "<name>"` copies this folder to
-// scenes/<id>/ (sets meta.id and the display name) and registers it in scenes/index.js.
-// Everything is data; see scenes/construction/ for the full reference pack.
-// Coordinates in metres, +x east, +z south (toward the default camera).
+// Scene pack: 智慧工厂. Stamping and body-in-white hall: tandem press line, two robot weld
+// lines, AGV loop, high-bay store, overhead cranes, docks, control room, robot dogs.
 
-const PI = Math.PI
-const BLDG = { x: -6, z: -4, w: 16, d: 10 }
+import * as THREE from 'three'
+import { registerPrefab } from '../../prefabs/index.js'
+import { registerAnimator } from '../../systems/animator.js'
+import { box, group } from '../../prefabs/kit.js'
+import { colorMat, glowMat } from '../../render/materials.js'
+import { BOARD, HALL, WELD, COIL_POOL, ground, roads, places } from './layout.js'
+import { hall, officeBlock, andon } from './shell.js'
+import { press, destacker, exitConveyor } from './press.js'
+import { robot } from './robot.js'
+import { weldCell } from './cell.js'
+import { bridgeCrane, animateBridgeCrane } from './crane.js'
+import { coil, coilSaddle, flowRack, toteStack, palletRack, palletLoad, partRack, dieBlock, qcTable, blankingLine } from './storage.js'
+import { agv, animateAgv, eForklift, animateForklift, coilTruck, boxTruck } from './vehicles.js'
+import { shed, coolingTower, transformer, gatehouse, pipeRack } from './site.js'
+import { PressLine, WeldLine } from './lines.js'
+import { crane1, crane2, agvs, forklifts, trucks } from './fleet.js'
+import { people } from './crew.js'
+import { buildings } from './floors.js'
+import { machines, props, hallEntity, weldX } from './plant.js'
+import { shots, storyboards, autoDirector } from './shots.js'
+import { SCENE_DEVICES } from './devices.js'
 
-// ---------------------------------------------------------------- layout
-const board = { w: 64, d: 48 }
+// ---------------------------------------------------------------- prefabs
+const agvCharger = () => ({ object: group(box(0.7, 1.3, 0.35, colorMat('#e9ecef', 0.45, 0.1), { base: true }), box(0.3, 0.2, 0.02, glowMat('#37e08b', 1.2), { y: 1.05, z: -0.18, cast: false }), box(0.9, 0.12, 0.5, colorMat('#3b4045', 0.5, 0.5), { base: true, z: -0.3 })) })
+const still = { hall, officeBlock, andon, press, destacker, exitConveyor, robot, weldCell, coil, coilSaddle, flowRack, toteStack, palletRack, palletLoad, partRack, dieBlock, qcTable, blankingLine, shed, coolingTower, transformer, gatehouse, pipeRack, agvCharger }
+for (const [name, make] of Object.entries(still)) registerPrefab(name, { make, animator: null, kind: 'structure' })
+registerAnimator('bridgeCrane', animateBridgeCrane)
+registerAnimator('agv', animateAgv)
+registerAnimator('eForklift', animateForklift)
+registerPrefab('bridgeCrane', { make: bridgeCrane, animator: 'bridgeCrane', kind: 'machine' })
+registerPrefab('agv', { make: agv, animator: 'agv', kind: 'vehicle', length: 1.8 })
+registerPrefab('eForklift', { make: eForklift, animator: 'eForklift', kind: 'vehicle', length: 3.2 })
+registerPrefab('reachTruck', { make: (p) => eForklift({ ...p, reach: true }), animator: 'eForklift', kind: 'vehicle', length: 3.2 })
+registerPrefab('coilTruck', { make: coilTruck, animator: 'vehicle', kind: 'vehicle', length: 11 })
+registerPrefab('boxTruck', { make: boxTruck, animator: 'vehicle', kind: 'vehicle', length: 9.6 })
 
-const ground = [
-  { id: 'site', mat: 'soil', x: -2, z: -4, w: 44, d: 26, y: 0.02 },
-  { mat: 'concrete', x: 14, z: 5, w: 4, d: 10, y: 0.035 },
-  // sidewalk south of the road
-  { mat: 'paving', x: 0, z: 21.5, w: 64, d: 3, y: 0.15 }
-]
+// ---------------------------------------------------------------- hooks
+let live = null
+const SHOT_IDS = new Set(shots.map((s) => s.id))
+const setVisible = (w, ids, on) => { for (const id of ids) w.get(id).object3d.visible = on }
+const POOL = COIL_POOL.map((_, i) => `coil-pool-${i}`)
 
-// one east-west street + a site access stub to the yard (dead ends offE / offW are entries)
-const roads = {
-  lane: 2,
-  nodes: { offW: [-32, 16], rW: [-16, 16], rM: [14, 16], offE: [32, 16], gate: [14, 10], yard: [14, 2] },
-  edges: [
-    ['offW', 'rW'], ['rW', 'rM'], ['rM', 'offE'],
-    ['rM', 'gate', { lane: 0, site: true, width: 6, dashes: false }],
-    ['gate', 'yard', { lane: 0, site: true, surface: false }]
-  ]
+/** state that belongs to no agent: storage places, dies, line controllers */
+function startState(w) {
+  for (const k of ['coil.truck', 'die.order', 'die.roll', 'die.rolled']) w.setVar(k, 0)
+  setVisible(w, ['die-old', 'slot-1', 'slot-2', 'slot-3', 'slot-4', ...POOL.slice(1)], false)
+  setVisible(w, ['p3-lowdie', 'die-new', 'fg-stage', 'fg-stage2', POOL[0]], true)
+  for (const line of [live.press, live.weldA, live.weldB]) line.reset()
+  live.hour = null
 }
 
-const places = {
-  door: { x: BLDG.x, z: BLDG.z + BLDG.d / 2 + 1.5, yaw: PI },
-  office: { x: -20, z: 2 },
-  stack: { x: 8, z: -2 },
-  walkW: { x: -30, z: 21.5 },
-  walkE: { x: 30, z: 21.5 }
+/** P3 gets another die at 09:30 on every second day */
+function orderDies(ctx) {
+  const { hour, wholeDay } = ctx.clock
+  if (live.hour != null && live.hour < 9.5 && hour >= 9.5 && hour < 12 && wholeDay % 2 === 0) ctx.world.setVar('die.order', 1)
+  live.hour = hour
 }
 
-const props = [
-  { type: 'cone', line: { from: [10, 10], to: [10, 2], n: 4 } },
-  { type: 'container', x: -20, z: -12, params: { color: '#2f66b3' } },
-  { type: 'bricks', at: [[6, -2], [8, -2], [7, -4]] }
-]
-// ---------------------------------------------------------------- entities
-const building = {
-  id: 'office', prefab: 'building', name: 'Office block', x: BLDG.x, z: BLDG.z,
-  params: { w: BLDG.w, d: BLDG.d, floors: 4, fh: 3.3, seed: 2, scaffoldSides: [0, 1] },
-  info: { role: 'Main structure · 4 floors', ring: 11 }
+/** lift the roof and the near walls while a `cut` shot (or free orbit after one) is active */
+function cutAway(E, rig) {
+  const shot = E.camera.shot
+  const t = E.camera.pose.look
+  // the pack's own shots say whether to cut; focus / follow on a picked object cut when it is indoors
+  if (shot) live.cut = SHOT_IDS.has(shot.id) ? !!shot.cut : Math.abs(t.x) < HALL.x1 && Math.abs(t.z) < HALL.z1
+  // looking into the office from above: the rafters over it would cross the picture
+  const I = E.twin?.interior
+  rig.nook.visible = !(I?.active && I.view.id === 'office')
+  E.env.indoor = openHall(rig, live.cut, E.camera.camera.position) ? 1 : 0
 }
 
-const foreman = {
-  id: 'foreman', prefab: 'worker', name: 'Foreman', x: -18, z: 2, params: { role: 'foreman', seed: 1 },
-  info: { role: 'Site foreman' },
-  agent: { walkSpeed: 1.4, plans: [{ id: 'patrol', steps: [
-    { do: 'walk', to: 'door' }, { do: 'anim', anim: 'clipboard', t: [3, 5] },
-    { do: 'walk', to: 'stack' }, { do: 'anim', anim: 'point', t: 2, say: 'Unload here', sayChance: 0.4 },
-    { do: 'walk', to: 'office' }, { do: 'wait', t: [2, 4] }
-  ] }] }
+/** show the hall cut open or closed for a camera at `c`; returns whether it stands indoors */
+function openHall(rig, cut, c) {
+  const inside = Math.abs(c.x) < HALL.x1 && Math.abs(c.z) < HALL.z1 && c.y < HALL.eave
+  const open = cut && !inside
+  rig.roof.visible = !open
+  rig.walls.s.visible = !(open && c.z > HALL.z1)
+  rig.walls.n.visible = !(open && c.z < HALL.z0)
+  rig.walls.e.visible = !(open && c.x > HALL.x1)
+  rig.walls.w.visible = !(open && c.x < HALL.x0)
+  return inside
 }
 
-const mason = {
-  id: 'mason', prefab: 'worker', name: 'Mason', x: 6, z: -4, params: { seed: 2, shirt: '#e8b23a' },
-  info: { role: 'Bricklayer' },
-  agent: { plans: [{ id: 'work', steps: [
-    { do: 'walk', to: 'stack' }, { do: 'carry', item: 'box' },
-    { do: 'walk', to: { x: 1, z: -2 } }, { do: 'carry', item: null },
-    { repeat: [2, 3], steps: [{ do: 'anim', anim: 'hammer', t: [2, 3] }, { do: 'wait', t: 0.5 }] }
-  ] }] }
+/** bay lighting: a few real lamps under the roof, no shadows */
+function bayLights(E) {
+  return [-66, -22, 22, 66].flatMap((x) => [-24, 0, 24].map((z) => {
+    const l = new THREE.PointLight('#fff3e2', 0, 52, 1.5)
+    l.position.set(x, 11.4, z)
+    E.stage.scene.add(l)
+    return l
+  }))
 }
 
-// delivery van: enters on the east kerb lane, drives into the yard, unloads, leaves west
-const van = {
-  id: 'van', prefab: 'car', name: 'Delivery van', params: { type: 'van', color: '#eef0ee' },
-  info: { role: 'Deliveries' },
-  agent: { maxSpeed: 6, plans: [{ id: 'deliver', spawn: { place: 'offE', yaw: -PI / 2, hidden: true }, steps: [
-    { do: 'hide' }, { do: 'wait', t: [2, 6] },
-    { do: 'roadEnter', at: 'offE', clear: 8 },
-    { do: 'drive', to: 'yard' },
-    { do: 'wait', t: 6, label: 'Unloading' },
-    { do: 'drive', to: 'offW' }, { do: 'hide' }
-  ] }] }
-}
+const repaint = (id, line) => { const e = live.world.get(id); e?.rig.screen.draw((g, w, h) => line.draw(g, w, h)) }
 
-const walker = {
-  id: 'ped-1', prefab: 'civilian', name: 'Pedestrian', params: { seed: 9, shirt: '#2f66b3' }, info: { role: 'Passer-by' },
-  agent: { plans: [{ id: 'stroll', spawn: 'walkW', steps: [
-    { do: 'walk', to: 'walkE', speed: [1.1, 1.4] }, { do: 'anim', anim: 'phone', t: 3, chance: 0.5 }, { do: 'walk', to: 'walkW' }
-  ] }] }
-}
-
-const trees = [[-26, -14], [24, -14], [-26, 8]].map(([x, z], i) => ({ id: `tree-${i}`, prefab: 'tree', x, z, params: { kind: 'round', h: 5, seed: 20 + i }, info: false }))
-// ---------------------------------------------------------------- progress over days (continuous curves)
-const progress = {
-  target: 'office',
-  curves: {
-    found: [[1.0, 0], [1.6, 1]],
-    floors: [[1.6, 0], [2.4, 1], [3.2, 2], [4.0, 3], [4.8, 4]],
-    facade: [[3.0, 0], [5.2, 4]],
-    windows: [[3.4, 0], [5.6, 4]],
-    scaffold: [[1.8, 0], [2.0, 2], [4.8, 4], [5.6, 0]],
-    lit: [[5, 0], [6, 1]],
-    roof: [[4.75, 0], [4.8, 1]],
-    lobby: [[5.6, 0], [5.65, 1]]
+const hooks = {
+  setup(ctx, E) {
+    const w = ctx.world
+    const robots = (k) => WELD.stations.flatMap((_, i) => [`wr-${k}${i * 2 + 1}`, `wr-${k}${i * 2 + 2}`])
+    live = {
+      world: w, cut: true, /* the scene opens on the cut-away overview */ paint: 0, hall: w.get('hall').rig,
+      press: new PressLine(E),
+      weldA: new WeldLine(E, { id: 'weldA', name: '焊装 A 线', z: WELD.A, cell: 'cell-a', robots: robots('a'), X: weldX }),
+      weldB: new WeldLine(E, { id: 'weldB', name: '焊装 B 线', z: WELD.B, cell: 'cell-b', robots: robots('b'), X: weldX })
+    }
+    w.add({ id: 'p3-lowdie', kind: 'prop', name: 'P3 下模', object3d: w.get('p3').rig.lowDie, rig: {}, tags: [], info: null })
+    live.lamps = bayLights(E)
+    startState(w)
   },
-  events: [
-    { day: 1.6, text: 'Foundation done', icon: '◆', shot: 'overview' },
-    { day: 4.8, text: 'Topped out', icon: '★', shot: 'orbit' }
-  ]
-}
-
-// ---------------------------------------------------------------- camera
-const shots = [
-  { id: 'overview', name: 'Overview', sub: '45° view', type: 'static', pos: [52, 48, 64], look: [-2, 2, 2], fov: 32 },
-  { id: 'orbit', name: 'Orbit', sub: 'slow orbit', type: 'orbit', center: [-4, 5, -2], radius: 52, height: 34, speed: 0.06, start: 0.7, fov: 34 }
-]
-const storyboards = [
-  { id: 'tour', name: 'Tour 16s', letterbox: true, segments: [
-    { shot: 'overview', t: 8, day: 3.4, speed: 1, lockHour: 10, caption: '智慧工厂', sub: 'Living Diorama' },
-    { shot: 'orbit', t: 8, day: 5.7, lockHour: 17, caption: 'Day 6', sub: 'Topped out' }
-  ] }
-]
-
-// ---------------------------------------------------------------- digital twin (devices attach to node ids)
-const twin = {
-  adapter: { type: 'mock', seed: 3, interval: 1, alarmRate: 0.2 },
-  prefix: 'site',
-  zones: [{ id: 'zone.gate', name: 'Gate', x: 14, z: 10 }],
-  devices: [
-    { id: 'env-gate', type: 'envSensor', name: 'Dust / noise · gate', attachTo: 'zone.gate', offset: [3, 3, 0], visual: { prop: 'pm25' } },
-    { id: 'hm-foreman', type: 'helmet', name: 'Helmet · foreman', attachTo: 'foreman', offset: [0, 2.15, 0], visual: { prop: 'hr' } },
-    { id: 'em-f1', type: 'electricMeter', name: '1F meter', attachTo: 'office.F1.S1', offset: [-1.5, 1.5, 0] }
-  ]
+  jump(ctx) {
+    if (live) startState(ctx.world)
+  },
+  update(ctx, dt, E) {
+    if (!live) return
+    const w = ctx.world
+    const night = E.env.night
+    live.press.update(dt)
+    live.weldA.update(dt)
+    live.weldB.update(dt)
+    orderDies(ctx)
+    const feed = Math.max(0, w.getVar('coil.feed') - dt * 0.0022)
+    w.setVar('coil.feed', feed)
+    w.setVar('coil.stock', POOL.filter((id) => w.get(id).object3d.visible).length)
+    w.get('coil-feed').object3d.visible = feed > 0.02
+    for (const id of ['ct-1', 'ct-2']) w.get(id).rig.fan.rotation.y += dt * 7
+    cutAway(E, live.hall)
+    live.hall.winGlow.emissiveIntensity = 0.35 + (1 - night) * 0.35
+    live.hall.skyMat.emissiveIntensity = 0.05 + (1 - night) * 0.5
+    for (const l of live.lamps) l.intensity = 95
+    // boards repaint twice a second
+    if ((live.paint += dt) > 0.5) {
+      live.paint = 0
+      repaint('andon-press', live.press)
+      repaint('andon-a', live.weldA)
+      repaint('andon-b', live.weldB)
+      repaint('office', live.press)
+    }
+  },
+  /** thumbnails: the hall as this shot shows it */
+  view(ctx, shot, pos) {
+    openHall(live.hall, shot ? !!shot.cut : live.cut, pos)
+  },
+  dispose() { live = null }
 }
 
 export default {
-  meta: { id: 'factory', title: '智慧工厂', subtitle: 'Living Diorama scene pack', eyebrow: 'LIVING DIORAMA', seed: 3, watermark: '智慧工厂 · Living Diorama' },
-  board,
-  // 'diorama' (desk + tilt-shift) | 'realistic'; ?style= overrides
-  style: 'diorama',
-  desk: { seed: 3, plaque: { title: '智慧工厂', subtitle: 'Scale 1:200' } },
-  clock: { dayStart: 1, dayEnd: 6, secondsPerDay: 40, daylight: 0.72, startDay: 3.4 },
-  camera: { home: 'overview', bounds: { x: 36, z: 28 }, minDist: 8, maxDist: 220 },
+  meta: { id: 'factory', title: '智慧工厂', subtitle: '冲焊联合厂房 · 实景孪生', eyebrow: 'SMART FACTORY', seed: 11, watermark: '智慧工厂' },
+  board: BOARD,
+  style: 'realistic',
+  desk: { seed: 3, plaque: { title: '智慧工厂', subtitle: 'Scale 1:400' } },
+  clock: { dayStart: 1, dayEnd: 8, secondsPerDay: 300, daylight: 0.72, startDay: 1.42, loop: true },
+  camera: { home: 'overview', bounds: { x: 120, z: 100 }, minDist: 3, maxDist: 320 },
   ground, roads, places, props,
-  entities: [building, foreman, mason, van, walker, ...trees],
-  progress, shots, storyboards, autoDirector: { milestone: (m) => m.shot || 'overview' },
-  twin,
+  entities: [hallEntity, ...machines, ...buildings, crane1, crane2, ...agvs, ...forklifts, ...trucks, ...people],
+  vars: { 'coil.feed': 0.8, 'coil.truck': 0, 'coil.stock': 1, 'die.order': 0, 'die.roll': 0, 'die.rolled': 0 },
+  shots, storyboards, autoDirector, hooks,
+  twin: SCENE_DEVICES,
   weather: 'clear'
 }

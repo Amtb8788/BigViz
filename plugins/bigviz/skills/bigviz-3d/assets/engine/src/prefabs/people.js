@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { mat, colorMat, glowMat } from '../render/materials.js'
 import { box, cyl, sphere, pivot, group, bakeTree, isReal } from './kit.js'
 import { realHuman } from './people-real.js'
+import { scanHuman } from './people-scan.js'
 
 const HELMET = { worker: 'helmet.yellow', foreman: 'helmet.white', rigger: 'helmet.red', welder: 'helmet.yellow', flagman: 'helmet.red' }
 
@@ -61,14 +62,14 @@ export function human(p = {}) {
   }
 }
 
-/** realistic style: one SkinnedMesh, bones named like the diorama pivots (+ knees / elbows) */
+/** realistic style: scanned figure (library) or the procedural one; same joint names (+ knees / elbows) */
 function skinnedHuman(p) {
-  const { root, bones: b, mesh } = realHuman(p)
+  const { root, bones: b, mesh, leg, size } = scanHuman(p) || realHuman(p)
   const umbrella = p.civilian ? makeUmbrella(p.umbrella || '#2c5d8f') : null
   if (umbrella) { umbrella.visible = false; umbrella.scale.setScalar(0.85); b.handL.add(umbrella) }
   return {
     object: root,
-    rig: { root, ...b, body: mesh, umbrella, tool: null, carried: null }
+    rig: { root, ...b, body: mesh, leg, size, umbrella, tool: null, carried: null }
   }
 }
 

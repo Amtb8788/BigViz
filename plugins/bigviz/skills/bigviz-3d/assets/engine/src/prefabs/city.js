@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { makeCanvas } from '../render/textures.js'
-import { registerNightLit, tone } from '../render/materials.js'
+import { registerSceneLit, tone } from '../render/materials.js'
 import { detailOnly } from '../render/detail.js'
 import { createRng } from '../core/rng.js'
 
@@ -57,9 +57,11 @@ class Page {
     const orm = tex(this.r, false)
     // first GPU upload freezes the page: later buildings go to a fresh one
     map.onUpdate = () => { this.sealed = true }
-    this.body = registerNightLit(new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, name: 'city.body' }), 1.2, 'windows')
-    this.detail = registerNightLit(detailOnly(this.body.clone(), 1, 2), 1.2, 'windows')
+    this.body = registerSceneLit(new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, name: 'city.body' }), 1.2, 'windows')
+    this.detail = registerSceneLit(detailOnly(this.body.clone(), 1, 2), 1.2, 'windows')
     this.detail.name = 'city.detail'
+    // released with its scene, maybe before any upload: never hand it to the next one
+    this.body.addEventListener('dispose', () => { this.sealed = true; if (page === this) page = null })
   }
 }
 

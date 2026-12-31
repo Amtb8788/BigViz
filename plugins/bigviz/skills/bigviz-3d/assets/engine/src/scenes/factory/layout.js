@@ -102,7 +102,7 @@ export const places = {
   unloadA: { x: -20.5, z: -6.5, yaw: -Math.PI / 2 }, unloadB: { x: -20.5, z: 6.5, yaw: -Math.PI / 2 },
   qc1: { x: -4, z: 22.2 }, qc2: { x: 2, z: 22.2 }, qc3: { x: 8, z: 22.2 },
   andonA: { x: -46, z: -1.6 }, andonB: { x: -46, z: 1.6 },
-  supermarket: { x: -2, z: 19 }, toteArea: { area: { x: -2, z: 26, w: 18, d: 6 } },
+  supermarket: { x: -2, z: 19 }, toteArea: { x: -2, z: 26, w: 18, d: 6 },
   rackAisle: { x: 72, z: 11 }, dockStage: { x: 70, z: 30 },
   office: { x: -78, z: 24 }, officeDoor: { x: -70, z: 21.5 },
   ctrl1: { x: -76, z: 27.6, yaw: Math.PI }, ctrl2: { x: -73.2, z: 27.6, yaw: Math.PI },

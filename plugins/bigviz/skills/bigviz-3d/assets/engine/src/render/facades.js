@@ -1,12 +1,12 @@
-// Park pack - facade tiles. Each tile is a true-scale patch of facade (bays x floors) drawn
+// Facade tiles for realistic buildings. Each tile is a true-scale patch of facade (bays x floors) drawn
 // into three canvases: albedo (sky-graded glass, frit spandrels, blinds, curtains), emissive
 // (office runs by tenant, home windows one by one, furniture silhouettes) and an ORM map
 // (G roughness, B metalness: glass is a smooth mirror, panels / render are rough). Building
 // faces map UVs in metres / tile size with repeat wrapping, so one tile covers a whole tower.
 
 import * as THREE from 'three'
-import { makeCanvas } from '../../render/textures.js'
-import { createRng } from '../../core/rng.js'
+import { makeCanvas } from './textures.js'
+import { createRng } from '../core/rng.js'
 
 const PPM = 16 // pixels per metre
 const WARM = [[255, 200, 130], [255, 214, 160], [250, 190, 120], [255, 226, 180]]
@@ -52,11 +52,11 @@ function glass(T, rng, u, y, ww, hh, base, refl = 0.95, curtains = false) {
       T.A.fillRect(x, yy, w2 * k, h2)
       if (rng.chance(0.6)) T.A.fillRect(x + w2 * (1 - k), yy, w2 * k, h2)
     }
-  } else if (rng.chance(0.22)) {
+  } else if (rng.chance(0.14)) {
     const k = rng.range(0.15, 0.6)
-    T.A.fillStyle = `rgba(196,196,188,${rng.range(0.55, 0.85)})`
+    T.A.fillStyle = `rgba(196,196,188,${rng.range(0.3, 0.6)})`
     T.A.fillRect(x, yy, w2, h2 * k)
-    T.Rm.fillStyle = 'rgb(0,150,40)'
+    T.Rm.fillStyle = 'rgb(0,90,130)'
     T.Rm.fillRect(x, yy, w2, h2 * k)
   }
 }
@@ -93,9 +93,9 @@ function finish(T, name, envI = 1.35) {
   return { material, tw: T.Wm, th: T.Hm }
 }
 export const TINTS = {
-  blue: { glass: [56, 82, 108], spandrel: '#2d3640' },
-  green: { glass: [58, 88, 86], spandrel: '#2c3634' },
-  silver: { glass: [86, 96, 106], spandrel: '#4a5058' }
+  blue: { glass: [122, 134, 144], spandrel: '#4a525a' },
+  green: { glass: [116, 132, 127], spandrel: '#48514e' },
+  silver: { glass: [152, 157, 161], spandrel: '#6c7177' }
 }
 const cache = new Map()
 
@@ -128,7 +128,7 @@ export function curtainTile(tint = 'blue', seed = 1) {
       if (on) lit(T, rng, u + 0.05, y + 1.1, BAY - 0.1, FH - 1.18, rng.chance(0.85), rng.range(0.55, 1))
     }
   }
-  const out = finish(T, `park.cw.${tint}`, 1.45)
+  const out = finish(T, `facade.cw.${tint}`, 1.45)
   out.bay = BAY
   out.fh = FH
   cache.set(key, out)
@@ -154,7 +154,7 @@ export function ribbonTile(seed = 2) {
       T.paint(b * BAY - 0.04, y + 1.5, 0.08, FH - 1.5, '#5f6568', 0.35, 0.8)
     }
   }
-  const out = finish(T, 'park.ribbon', 1.2)
+  const out = finish(T, 'facade.ribbon', 1.2)
   out.bay = BAY
   out.fh = FH
   cache.set(key, out)
@@ -196,7 +196,7 @@ export function punchedTile(front = true, seed = 3, wall = '#cdbfa8') {
       T.A.fillRect(sx, sy, sw * 1.5, 0.8 * PPM)
     }
   }
-  const out = finish(T, `park.punched.${front ? 'f' : 's'}`, 0.9)
+  const out = finish(T, `facade.punched.${front ? 'f' : 's'}`, 0.9)
   out.bay = BAY
   out.fh = FH
   cache.set(key, out)

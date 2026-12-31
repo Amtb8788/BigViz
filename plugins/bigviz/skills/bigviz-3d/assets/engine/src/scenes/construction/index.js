@@ -144,6 +144,7 @@ export default {
   vars: { 'stock.pallet': 8, 'stock.rebar': 6 },
   progress, timeline, shots, storyboards, autoDirector, hooks,
   twin: SCENE_DEVICES,
+  live: 'dog',
   weather: 'clear'
 }
 

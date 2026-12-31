@@ -36,7 +36,11 @@ export class SimClock {
 
   /** Hour of day 0-24 derived from day fraction (day starts 06:00) unless locked */
   get hour() {
-    if (this.lockHour != null) return this.lockHour
+    return this.lockHour ?? this.flowHour
+  }
+
+  /** the hour the clock itself has reached; a locked hour only changes the light */
+  get flowHour() {
     return dayFracToHour(this.day - Math.floor(this.day), this.daylight)
   }
 

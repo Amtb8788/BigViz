@@ -5,10 +5,12 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { clamp, easeInOut, lerp } from '../core/math.js'
+import { Scope } from '../core/scope.js'
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2])
 const tmp = new THREE.Vector3()
 const tmp2 = new THREE.Vector3()
+const _ray = new THREE.Ray()
 
 export class CameraManager {
   /**
@@ -20,6 +22,7 @@ export class CameraManager {
     this.camera = camera
     this.ctx = ctx
     this.cfg = cfg
+    this.scope = cfg.scope || new Scope()
     this.controls = new OrbitControls(camera, dom)
     const c = this.controls
     c.enableDamping = true
@@ -35,6 +38,8 @@ export class CameraManager {
     this.shotT = 0
     this.blend = null
     this.mode = 'free'
+    /** highest point the free orbit may look at (raised for tall buildings taken apart) */
+    this.targetTop = cfg.targetTop ?? 40
     this.colliders = cfg.colliders || []
     this.pose = { pos: camera.position.clone(), look: new THREE.Vector3(), fov: camera.fov }
     this.walk = { yaw: 0, pitch: -0.05, keys: new Set(), pos: new THREE.Vector3() }
@@ -42,6 +47,11 @@ export class CameraManager {
     this._bindWalk(dom)
     this.setPose(this.evalShot(cfg.home, 0))
     this.controls.target.copy(this.pose.look)
+  }
+
+  dispose() {
+    this.controls.dispose()
+    this.listeners.clear()
   }
 
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn) }
@@ -180,11 +190,13 @@ export class CameraManager {
 
   _bindWalk(dom) {
     let drag = null
-    window.addEventListener('keydown', (e) => { if (this.mode === 'walk' && !e.target.closest?.('input,textarea')) this.walk.keys.add(e.code) })
-    window.addEventListener('keyup', (e) => this.walk.keys.delete(e.code))
-    dom.addEventListener('pointerdown', (e) => { if (this.mode === 'walk') drag = { x: e.clientX, y: e.clientY } })
-    window.addEventListener('pointerup', () => (drag = null))
-    window.addEventListener('pointermove', (e) => {
+    const S = this.scope
+    S.on(this.cfg.keyTarget || window, 'keydown', (e) => { if (this.mode === 'walk' && !e.target.closest?.('input,textarea,select,[contenteditable]')) this.walk.keys.add(e.code) })
+    S.on(window, 'blur', () => this.walk.keys.clear())
+    S.on(window, 'keyup', (e) => this.walk.keys.delete(e.code))
+    S.on(dom, 'pointerdown', (e) => { if (this.mode === 'walk') drag = { x: e.clientX, y: e.clientY } })
+    S.on(window, 'pointerup', () => (drag = null))
+    S.on(window, 'pointermove', (e) => {
       if (!drag || this.mode !== 'walk') return
       this.walk.yaw -= (e.clientX - drag.x) * 0.005
       this.walk.pitch = clamp(this.walk.pitch - (e.clientY - drag.y) * 0.004, -1.2, 0.8)
@@ -210,6 +222,23 @@ export class CameraManager {
     this._collide(w.pos)
     const look = w.pos.clone().add(new THREE.Vector3(fx * Math.cos(w.pitch), Math.sin(w.pitch), fz * Math.cos(w.pitch)))
     this.setPose({ pos: w.pos, look, fov: 62 })
+  }
+
+  /** Pull a tracking camera in front of any box that hides its subject */
+  _unblock(pos, look) {
+    const dir = tmp.copy(pos).sub(look)
+    const far = dir.length()
+    _ray.set(look, dir.normalize())
+    let near = far
+    for (const box of this.colliders) {
+      if (box.containsPoint(look) || !_ray.intersectBox(box, tmp2)) continue
+      near = Math.min(near, tmp2.distanceTo(look) - 0.4)
+    }
+    if (near >= far) return
+    // never past the box; when it leaves too little room, look down on the subject instead
+    near = Math.max(0.6, near)
+    pos.copy(look).addScaledVector(_ray.direction, near)
+    pos.y += Math.max(0, 2.5 - near) * 0.8
   }
 
   /** Keep a point out of building boxes and above ground */
@@ -284,6 +313,7 @@ export class CameraManager {
         }
       }
       if (this.shot.type !== 'crane' && this.shot.type !== 'ride') this._collide(target.pos, 1.6)
+      if (this.shot.type === 'follow') this._unblock(target.pos, target.look)
       this.setPose(target)
       this.controls.target.copy(target.look)
       this._clearNear(this.shot.clear)
@@ -295,7 +325,7 @@ export class CameraManager {
     const b = this.cfg.bounds
     c.target.x = clamp(c.target.x, -b.x, b.x)
     c.target.z = clamp(c.target.z, -b.z, b.z)
-    c.target.y = clamp(c.target.y, 0, 40)
+    c.target.y = clamp(c.target.y, 0, this.targetTop)
     c.update()
     this._collide(this.camera.position, 1.6)
     this.pose.pos.copy(this.camera.position)

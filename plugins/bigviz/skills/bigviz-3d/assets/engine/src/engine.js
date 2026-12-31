@@ -6,6 +6,7 @@
 
 import * as THREE from 'three'
 import { EventBus } from './core/events.js'
+import { Scope } from './core/scope.js'
 import { World } from './core/world.js'
 import { SimClock, hourToDayFrac } from './core/clock.js'
 import { Stage } from './render/stage.js'
@@ -27,12 +28,21 @@ import { SceneBuilder } from './builder.js'
 import { Twin } from './twin/index.js'
 
 export class Engine {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {{ host?: HTMLElement, day?: number, quality?: string, fps?: number, autoQuality?: boolean,
+   *   style?: string, twin?: object|false }} opts host = element that carries the UI state classes
+   */
   constructor(canvas, opts = {}) {
     this.canvas = canvas
     this.opts = opts
+    this.host = opts.host || document.body
+    /** where HUD hotkeys are listened for (mount() narrows it to the scene container) */
+    this.keyTarget = window
+    this.scope = new Scope()
     this.bus = new EventBus()
     this.world = new World(this.bus)
-    this.stage = new Stage(canvas, { boardHalf: 70 })
+    this.stage = new Stage(canvas, { boardHalf: 70, host: this.host })
     this.glows = new GlowField(this.stage.scene)
     this.fx = new ParticleFX(this.stage.scene)
     this.weather = new WeatherSystem(this.stage.scene, this.fx)
@@ -83,7 +93,7 @@ export class Engine {
     for (const [k, v] of Object.entries(scene.vars || {})) this.world.setVar(k, v)
     this.builder.build(scene)
     this.shots = scene.shots || []
-    this.camera = new CameraManager(this.stage.camera, this.canvas, this.ctx, { ...scene.camera, home: this.shots.find((s) => s.id === scene.camera?.home) || this.shots[0] })
+    this.camera = new CameraManager(this.stage.camera, this.canvas, this.ctx, { ...scene.camera, colliders: [...(scene.camera?.colliders || []), ...this.builder.solids], home: this.shots.find((s) => s.id === scene.camera?.home) || this.shots[0], scope: this.scope, keyTarget: this.keyTarget })
     this.ctx.cameraMgr = this.camera
     this.ctx.shots = this.shots
     this.ctx.jumpTo = (d) => this.jumpTo(d)
@@ -92,7 +102,7 @@ export class Engine {
     this.director = new Director(this.ctx)
     this.recorder = new Recorder(this.canvas)
     this.perf = new PerfMonitor(this.stage, { target: this.opts.fps ?? 60, auto: this.opts.autoQuality !== false })
-    this.picker = new Picker(this.stage, this.world, (e) => this.bus.emit('select', e))
+    this.picker = new Picker(this.stage, this.world, this.scope, (e) => this.bus.emit('select', e))
     // digital twin layer (devices, telemetry, alarms, interior) when the scene declares one
     if (scene.twin && this.opts.twin !== false) {
       this.twin = new Twin(this, scene.twin, this.opts.twin || {})
@@ -147,17 +157,38 @@ export class Engine {
   }
 
   start() {
+    if (this.scope.disposed) return
+    this.stop()
     this.running = true
     let last = performance.now()
     const loop = (now) => {
-      if (!this.running) return
-      requestAnimationFrame(loop)
+      this._raf = requestAnimationFrame(loop)
       const raw = (now - last) / 1000
       last = now
       this.perf.tick(raw)
       this.step(Math.min(raw, 0.1))
     }
-    requestAnimationFrame(loop)
+    this._raf = requestAnimationFrame(loop)
+  }
+
+  /** Stop the frame loop (step() still works: deterministic capture) */
+  stop() {
+    this.running = false
+    cancelAnimationFrame(this._raf)
+  }
+
+  /** Tear everything down: loop, listeners, timers, telemetry, GPU memory. The engine is dead after. */
+  dispose() {
+    if (this.scope.disposed) return
+    this.stop()
+    // a pack that failed half way through setup must not block the rest of the teardown
+    try { this.scene?.hooks?.dispose?.(this.ctx, this) } catch (err) { console.warn('[engine] hooks.dispose failed', err) }
+    this.scope.dispose()
+    this.recorder?.dispose()
+    this.twin?.dispose()
+    this.camera?.dispose()
+    this.bus.clear()
+    this.stage.dispose()
   }
 
   /** Advance one frame by dt real seconds (also used by deterministic capture) */
@@ -191,6 +222,7 @@ export class Engine {
     this.twin?.update(dt)
     for (const b of this.bubbles) b.t -= dt
     this.bubbles = this.bubbles.filter((b) => b.t > 0)
+    this.bus.emit('frame.before', dt)
     this.stage.render()
     this.recorder.frame()
     this.bus.emit('frame', dt)
@@ -203,13 +235,15 @@ export class Engine {
   /** Counters for the HUD and verify script */
   stats() {
     let workers = 0
+    let people = 0
     let vehicles = 0
     for (const e of this.world.all()) {
       if (!e.agent || !e.active || e.agent.hidden) continue
+      if (e.prefab === 'worker' || e.prefab === 'civilian') people++
       if (e.prefab === 'worker') workers++
       else if (e.agent.kind === 'vehicle' || e.kind === 'machine') vehicles++
     }
-    return { workers, vehicles, lifts: this.world.getVar('counter.lifts'), pours: this.world.getVar('counter.pours'), deliveries: this.world.getVar('counter.deliveries'), concrete: this.world.getVar('counter.concrete') }
+    return { workers, people, vehicles, lifts: this.world.getVar('counter.lifts'), pours: this.world.getVar('counter.pours'), deliveries: this.world.getVar('counter.deliveries'), concrete: this.world.getVar('counter.concrete') }
   }
 
   /** Project a world point to canvas CSS pixels (labels, bubbles) */

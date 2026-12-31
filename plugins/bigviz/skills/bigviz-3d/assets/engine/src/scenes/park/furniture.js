@@ -27,9 +27,9 @@ export function smartPole({ h = 10, arm = 2.2, screen = true } = {}) {
   g.add(horn, boxes([[0, 1.3, 0.225, 0.08, 0.08, 0.02]], glowMat('#ff3a2a', 1.2), { cast: false }))
   if (screen) {
     g.add(boxes([[0, 3.1, 0.2, 0.62, 1.05, 0.1]], M.black()))
-    g.add(plane(0.54, 0.96, signMaterial('云栖 · 智慧园区', { bg: '#0d2a44', fg: '#bfe3ff', glow: '#6fc1ff', k: 1.2, w: 256, h: 448, font: 'bold 44px sans-serif', sub: 'PM2.5 32 · 24℃' }), { y: 3.1, z: 0.256 }))
+    g.add(plane(0.54, 0.96, signMaterial('蓝枫 · 智慧园区', { bg: '#0d2a44', fg: '#bfe3ff', glow: '#6fc1ff', k: 1.2, w: 256, h: 448, font: 'bold 44px sans-serif', sub: 'PM2.5 32 · 24℃' }), { y: 3.1, z: 0.256 }))
   }
-  return { object: g, glows: [{ pos: V(0, h - 0.35, arm), group: 'street', color: '#ffe0b0', size: 3.2, pool: 7 }] }
+  return { object: g, glows: [{ pos: V(0, h - 0.35, arm), group: 'street', color: '#ffe0b0', size: 2.6, pool: 13 }] }
 }
 
 /** cylinder between two points */
@@ -98,7 +98,7 @@ export function bikeDock({ n = 12, seed = 1, brand } = {}) {
 }
 
 /** Metro exit: glass canopy over the escalator, mouth toward local +z (12 m long) */
-export function metroExit({ line = '地铁 6 号线 · 云栖科技园站', exit = 'B' } = {}) {
+export function metroExit({ line = '地铁 6 号线 · 蓝枫科技园站', exit = 'B' } = {}) {
   const g = new THREE.Group()
   const W = 6.4, L = 12, H = 3.6
   const frame = []
@@ -123,7 +123,7 @@ export function metroExit({ line = '地铁 6 号线 · 云栖科技园站', exit
 }
 
 /** Park name monolith (stone wall, brushed steel letters lit at night) */
-export function parkSign({ text = '云栖科技园', sub = 'YUNQI SCIENCE & TECHNOLOGY PARK', w = 16 } = {}) {
+export function parkSign({ text = '蓝枫科技园', sub = 'LANFENG SCIENCE & TECHNOLOGY PARK', w = 16 } = {}) {
   const g = new THREE.Group()
   g.add(boxes([[0, 1.3, 0, w, 2.6, 1.2], [0, 0.12, 0, w + 0.8, 0.24, 2]], M.stoneDark()))
   g.add(plane(w * 0.86, w * 0.16, signMaterial(text, { k: 1.6, sub, fg: '#e8e2d4', glow: '#ffe9c4' }), { y: 1.45, z: 0.61 }))
@@ -146,7 +146,7 @@ export function bikeLane({ rects = [], marks = [] } = {}) {
   for (const [x0, z0, x1, z1] of rects) Q.rect(x0, z0, x1, z1, 0.072, 1, 4)
   const g = new THREE.Group()
   g.add(Q.mesh(colorMat('#8e3b31', 0.85), false))
-  g.add(boxes(marks.map(([x, z, w, d]) => [x, 0.075, z, w, 0.006, d]), colorMat('#e6e4dc', 0.6), { cast: false }))
+  if (marks.length) g.add(boxes(marks.map(([x, z, w, d]) => [x, 0.075, z, w, 0.006, d]), colorMat('#e6e4dc', 0.6), { cast: false }))
   return { object: g }
 }
 

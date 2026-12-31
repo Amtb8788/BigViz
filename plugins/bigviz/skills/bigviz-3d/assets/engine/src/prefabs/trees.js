@@ -21,16 +21,16 @@ let leafTex = null
 function sprig(ctx, rng, kind, ox, oy, S) {
   const cx = ox + S / 2
   const cy = oy + S / 2
-  const n = kind === 'pine' ? 9 : kind === 'shrub' ? 26 : 13
+  const n = kind === 'pine' ? 9 : kind === 'shrub' ? 34 : 88
   ctx.strokeStyle = '#3a2f1c'
   ctx.lineWidth = 2
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, Math.PI * 2)
-    const r = rng.range(0.12, 0.36) * S
+    const r = (kind === 'pine' || kind === 'shrub' ? rng.range(0.12, 0.36) : 0.43 * Math.sqrt(rng.next())) * S
     const x = cx + Math.cos(a) * r
     const y = cy + Math.sin(a) * r
     const l = 0.4 + rng.next() * 0.35
-    ctx.fillStyle = `hsl(${rng.range(78, 112)},${rng.range(30, 52)}%,${rng.range(28, 52) * l + 18}%)`
+    ctx.fillStyle = `hsl(${rng.range(76, 106)},${rng.range(26, 44)}%,${rng.range(28, 52) * l + 18}%)`
     ctx.strokeStyle = ctx.fillStyle
     ctx.save()
     ctx.translate(x, y)
@@ -39,10 +39,10 @@ function sprig(ctx, rng, kind, ox, oy, S) {
       ctx.lineWidth = 2.2
       for (let k = 0; k < 16; k++) { const b = (k / 15 - 0.5) * 2.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(b) * S * 0.16, Math.sin(b) * S * 0.16); ctx.stroke() }
     } else if (kind === 'ginkgo') {
-      const s = S * rng.range(0.07, 0.1)
+      const s = S * rng.range(0.04, 0.056)
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, s, -0.85, 0.85); ctx.closePath(); ctx.fill()
     } else if (kind === 'plane') {
-      const s = S * rng.range(0.08, 0.11)
+      const s = S * rng.range(0.034, 0.048)
       ctx.beginPath()
       for (let k = 0; k <= 10; k++) { const b = (k / 10) * Math.PI * 2; const rr = s * (k % 2 ? 0.55 : 1); ctx.lineTo(Math.cos(b) * rr + s * 0.6, Math.sin(b) * rr) }
       ctx.fill()
@@ -72,7 +72,7 @@ const px = ([u, v, s], N) => [u * N, (1 - v - s) * N, s * N]
 
 function leafAtlas() {
   if (leafTex) return leafTex
-  const N = 512
+  const N = 1024
   const c = makeCanvas(N, N)
   const ctx = c.getContext('2d')
   const rng = createRng(77)
@@ -110,7 +110,7 @@ const leafMats = {}
 /** tier: 'hi' (medium/high) | 'lo' (low) | 'all' (shrubs, planters) */
 export function leafMaterial(tier = 'all') {
   if (leafMats[tier]) return leafMats[tier]
-  const m = new THREE.MeshStandardMaterial({ map: leafAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.55 })
+  const m = new THREE.MeshStandardMaterial({ map: leafAtlas(), alphaTest: 0.32, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.55 })
   m.name = `leaves.${tier}`
   m.onBeforeCompile = leafShader
   m.customProgramCacheKey = () => 'leaves.v1'

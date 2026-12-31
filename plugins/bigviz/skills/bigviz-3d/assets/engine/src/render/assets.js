@@ -44,10 +44,16 @@ export function registerAsset(slotOrPrefab, opts = {}) {
   entries.set(prefab, { url: `${base()}models/${slotOrPrefab}.glb`, fit: true, ...opts })
 }
 
-const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
+let prefix = null
+const base = () => prefix ?? ((typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/')
 
-/** Read public/models/index.json (if any) and load every listed model. Never throws. */
-export async function loadAssets({ manifest = `${base()}models/index.json`, renderer } = {}) {
+/**
+ * Read models/index.json (if any) and load every listed model. Never throws.
+ * @param {{ base?: string, manifest?: string, renderer?: object }} o base: URL prefix of the public folder
+ */
+export async function loadAssets({ base: from, manifest, renderer } = {}) {
+  if (from != null) prefix = from.replace(/\/?$/, '/')
+  manifest ??= `${base()}models/index.json`
   try {
     const res = await fetch(manifest, { cache: 'no-cache' })
     const type = res.headers.get('content-type') || ''

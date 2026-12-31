@@ -5,6 +5,8 @@
 import * as THREE from 'three'
 import { surface } from './textures.js'
 import { realSurface, wearTexture } from './textures-real.js'
+import { libraryOn } from './library.js'
+import { worldSurface, SURFACES } from './surfaces.js'
 
 const cache = new Map()
 /** @type {{ material: THREE.MeshStandardMaterial, base: number, group: string }[]} */
@@ -81,7 +83,7 @@ const REAL = {
   plywood: { color: '#b39468', roughness: 0.78, metalness: 0 },
   formwork: { color: '#8a4b30', roughness: 0.62, metalness: 0 },
   // curtain wall: tinted, very smooth, reflections come from scene.environment (sky PMREM)
-  glass: { color: '#4e6274', roughness: 0.04, metalness: 0.9, transparent: true, opacity: 0.88, envMapIntensity: 1.6 },
+  glass: { color: '#59666f', roughness: 0.05, metalness: 0.85, transparent: true, opacity: 0.88, envMapIntensity: 1.6 },
   'glass.dark': { color: '#1f2a33', roughness: 0.05, metalness: 0.9, envMapIntensity: 1.5 },
   facade: { color: '#b9b5ad', roughness: 0.75, metalness: 0.02, wear: true },
   'facade.accent': { color: '#4a525b', roughness: 0.4, metalness: 0.6 },
@@ -111,6 +113,8 @@ const REAL = {
 
 let STYLE = 'diorama'
 export const materialStyle = () => STYLE
+/** scanned library assets are wanted (realistic style) and loaded */
+export const scanOn = () => STYLE === 'realistic' && libraryOn()
 /** vertex-colour batch materials (kit.bake) register here so the style can tune them */
 export const vcMaterials = new Set()
 
@@ -196,8 +200,16 @@ export function styleVC(m) {
   return m
 }
 
-/** Textured PBR surface: concrete, asphalt, soil, grass, paving, wood, plinth */
+/**
+ * Textured PBR surface: concrete, asphalt, soil, grass, paving, wood, plinth. The realistic
+ * style uses the scanned library (world-mapped, see surfaces.js for its extra names) when present.
+ */
 export function surfaceMat(name, repeat = 1, tint = '#ffffff') {
+  if (scanOn() && SURFACES[name]) {
+    const id = `s:${name}:${tint}:scan`
+    if (!cache.has(id)) cache.set(id, worldSurface(name, tint))
+    return cache.get(id)
+  }
   const key = `s:${name}:${repeat}:${tint}:${STYLE}`
   if (cache.has(key)) return cache.get(key)
   const t = STYLE === 'realistic' ? realSurface(name, repeat) : surface(name, repeat)
@@ -224,8 +236,20 @@ export function lightMat(color = '#ffd27a', intensity = 2.4, group = 'street') {
 /** Register a custom material (e.g. window pattern with emissiveMap) as night lit */
 export function registerNightLit(material, base = 1.6, group = 'windows') {
   material.emissiveIntensity = 0.02
-  nightLit.push({ material, base, group })
+  // facades are shared between scenes: the scene built last decides how they are lit
+  const known = nightLit.find((l) => l.material === material)
+  if (known) Object.assign(known, { base, group })
+  else nightLit.push({ material, base, group })
   return material
+}
+
+/** Same for a material built anew with every scene: forgotten when the scene is released */
+export function registerSceneLit(material, base, group) {
+  material.addEventListener('dispose', () => {
+    const i = nightLit.findIndex((l) => l.material === material)
+    if (i >= 0) nightLit.splice(i, 1)
+  })
+  return registerNightLit(material, base, group)
 }
 
 /** Always-on emissive (screens, beacons that blink in code) - not tied to night */

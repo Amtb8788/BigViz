@@ -5,6 +5,8 @@
 
 import * as THREE from 'three'
 import { damp } from '../core/math.js'
+import { patchShader } from '../render/patch.js'
+import { wetUniform } from '../render/surfaces.js'
 
 export const WEATHERS = {
   clear: { sun: 1, ambient: 1, dark: 0, rain: 0, snow: 0, wet: 0, wind: 0.2, fogMix: 0, fogNear: 1, fogFar: 1 },
@@ -21,9 +23,7 @@ export const snowUniform = { value: 0 }
 
 /** Patch a MeshStandardMaterial so up-facing fragments turn white with snowUniform */
 export function snowable(m) {
-  if (m.userData.snowable) return m
-  m.userData.snowable = true
-  m.onBeforeCompile = (sh) => {
+  return patchShader(m, 'snowable', (sh) => {
     sh.uniforms.uSnow = snowUniform
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSnow;')
@@ -36,10 +36,7 @@ export function snowable(m) {
            roughnessFactor = mix(roughnessFactor, 0.9, k); }
          #include <lights_fragment_begin>`
       )
-  }
-  m.customProgramCacheKey = () => 'snowable'
-  m.needsUpdate = true
-  return m
+  })
 }
 
 export class WeatherSystem {
@@ -63,7 +60,10 @@ export class WeatherSystem {
 
   /** materials that look wet in rain: [{material, dry}] */
   addWet(m) {
-    this.wetMats.push({ m, rough: m.roughness, color: m.color.clone() })
+    if (m.userData.worldSurface) return // surfaces.js handles rain in its shader
+    // materials outlive the scene: remember the dry look once, not whatever the last rain left
+    const dry = (m.userData.dry ??= { rough: m.roughness, color: m.color.clone() })
+    this.wetMats.push({ m, ...dry })
   }
 
   _buildRain() {
@@ -145,6 +145,7 @@ export class WeatherSystem {
     this.snowCover = Math.max(0, Math.min(0.85, this.snowCover))
     snowUniform.value = this.snowCover
     // wet ground
+    wetUniform.value = m.wet
     for (const w of this.wetMats) {
       w.m.roughness = w.rough + (0.18 - w.rough) * m.wet * 0.85
       w.m.color.copy(w.color).multiplyScalar(1 - m.wet * 0.28)

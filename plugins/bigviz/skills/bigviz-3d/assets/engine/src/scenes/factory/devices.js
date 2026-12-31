@@ -3,6 +3,7 @@
 // registerPrefab). Alarm rules: vibration RMS >= 7.1 mm/s, AGV battery <= 20 %, compressed
 // air <= 0.55 MPa (warn 0.6).
 
+import { indoorDevices } from './floors.js'
 import { DEVICE_TYPES } from '../../twin/devices.js'
 import { PRESS } from './layout.js'
 
@@ -19,10 +20,10 @@ Object.assign(DEVICE_TYPES, {
   robotMonitor: {
     name: '机器人', icon: '机', color: '#ff9f4a',
     props: {
-      state: { name: '状态', unit: '', states: { run: 'ok', idle: 'info', fault: 'critical' }, mock: { kind: 'cycle', seq: ['run', 'idle', 'run', 'fault'], dur: [70, 10, 50, 6] } },
+      state: { name: '状态', unit: '', states: { run: 'ok', idle: 'info', fault: 'critical' }, mock: { kind: 'cycle', seq: ['run', 'idle', 'run', 'fault'], dur: [900, 40, 700, 6] } },
       cycle: { name: '节拍', unit: 's', min: 0, max: 120, warn: 66, alarm: 75, mock: { base: 58, noise: 1.5, spike: 0.006 } },
       current: { name: '焊接电流', unit: 'A', min: 0, max: 400, warn: 300, alarm: 340, mock: { base: 235, noise: 9, spike: 0.008 } },
-      code: { name: '故障码', unit: '', states: { 0: 'ok', 'E-104': 'critical', 'W-021': 'warn' }, mock: { kind: 'cycle', seq: [0, 0, 'W-021', 0, 'E-104'], dur: [60, 40, 8, 50, 5] } }
+      code: { name: '故障码', unit: '', states: { 0: 'ok', 'E-104': 'critical', 'W-021': 'warn' }, mock: { kind: 'cycle', seq: [0, 0, 'W-021', 0, 'E-104'], dur: [800, 500, 8, 900, 5] } }
     }
   },
   agvMonitor: {
@@ -89,7 +90,7 @@ export const SCENE_DEVICES = {
     { id: 'zone.gateW', name: '西大门', x: -99, z: 0 }
   ],
   devices: [
-    ...press, ...robots, ...agvs,
+    ...press, ...robots, ...agvs, ...indoorDevices,
     { id: 'gps-fl1', type: 'vehicleGps', name: '叉车 FL-01', attachTo: 'fl-1', offset: [0, 2.8, 0] },
     { id: 'gps-fl2', type: 'vehicleGps', name: '叉车 FL-02', attachTo: 'fl-2', offset: [0, 2.8, 0] },
     { id: 'gps-fl3', type: 'vehicleGps', name: '叉车 FL-03', attachTo: 'fl-3', offset: [0, 2.8, 0] },

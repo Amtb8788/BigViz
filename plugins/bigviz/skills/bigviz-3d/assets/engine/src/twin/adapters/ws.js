@@ -24,6 +24,7 @@ export class WsAdapter extends BaseAdapter {
     this.backoff = 500
     this.ws = null
     this.closing = false
+    this.retry = null
   }
 
   connect() {
@@ -47,7 +48,7 @@ export class WsAdapter extends BaseAdapter {
         this.ws = null
         if (this.closing || !this.reconnect) { this._setStatus('closed'); return }
         this._setStatus('connecting')
-        setTimeout(() => this.connect().catch(() => {}), this.backoff)
+        this.retry = setTimeout(() => this.connect().catch(() => {}), this.backoff)
         this.backoff = Math.min(this.maxBackoff, this.backoff * 2)
       }
     })
@@ -82,6 +83,7 @@ export class WsAdapter extends BaseAdapter {
 
   close() {
     this.closing = true
+    clearTimeout(this.retry)
     this.ws?.close()
     this._setStatus('closed')
   }

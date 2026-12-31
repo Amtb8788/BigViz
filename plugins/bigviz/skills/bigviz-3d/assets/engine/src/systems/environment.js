@@ -33,6 +33,7 @@ export class EnvironmentSystem {
     this.stage = stage
     this.glows = glows
     this.night = 0
+    this.indoor = 0 // 0..1, set by scenes with halls: less sky light, neutral bounce
     this.siteActive = true
     this.windowsLit = 1
     this.spots = []
@@ -117,8 +118,9 @@ EnvironmentSystem.prototype._updateRealistic = function (hour, weather, dt) {
   _sd.set(_sv.x, _sv.y, _sv.z)
   const el = Math.asin(clamp(_sv.y, -1, 1))
   const cover = clamp(1 - w.sun, 0, 1)
-  const env = st.skyRig.update(_sd, { cover, haze: clamp(w.fogMix, 0, 1) }, dt, st.q.ao ? 0.25 : 1)
+  const env = st.skyRig.update(_sd, { cover, haze: clamp(w.fogMix, 0, 1), hazeColor: st.scene.fog.color }, dt, st.q.ao ? 0.25 : 1)
   if (env) st.scene.environment = env
+  st.sun.target.position.set(0, 0, 0) // direction only; Stage re-centres the pair on the view
   // night factor from real sun elevation, darkened by weather
   const day = smoothstep(-0.1, 0.12, el)
   this.night = clamp(1 - day + w.dark * 0.35, 0, 1)
@@ -136,12 +138,15 @@ EnvironmentSystem.prototype._updateRealistic = function (hour, weather, dt) {
     st.sun.color.set('#9fb4e6')
     st.sun.intensity = 0.25 * w.sun
   }
-  st.hemi.color.set(n > 0.5 ? '#4a5a80' : '#cfdcf0')
+  st.hemi.color.set(n > 0.5 ? '#6a7aa2' : '#cfdcf0')
+  st.hemi.color.lerp(_wc.set('#f1efe9'), this.indoor)
   st.hemi.groundColor.set('#4a4238')
-  st.hemi.intensity = (0.06 + (1 - n) * 0.12) * w.ambient + weather.flash * 3
+  // the computed sky (no asset library) is brighter and bluer than the photographed one
+  const photo = !!st.skyRig.photo?.ready
+  st.hemi.intensity = (photo ? 0.36 + n * 0.5 : 0.18 + n * 0.3) * w.ambient + weather.flash * 3
   // keep sky fill well below the sun so shadows read (too much env = flat, washed out)
-  st.scene.environmentIntensity = (0.08 + day * 0.42) * (0.75 + 0.25 * w.ambient)
-  st.renderer.toneMappingExposure = st.style.exposure * (1 + n * 0.9) * (1 + cover * 0.25)
+  st.scene.environmentIntensity = (0.17 + day * 0.53) * (0.75 + 0.25 * w.ambient) * (1 - this.indoor * 0.62) * (photo ? 1 : 0.7)
+  st.renderer.toneMappingExposure = st.style.exposure * (photo ? 1 : 0.76) * (1 + n * 0.9) * (1 + cover * 0.25)
   // exp fog: base haze, thicker with weather; colour follows the horizon
   colorAt(HAZE, hour, this._c)
   this._c.lerp(w.fogColor, w.fogMix * 0.8 * day)

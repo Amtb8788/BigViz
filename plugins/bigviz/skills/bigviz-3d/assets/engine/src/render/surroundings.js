@@ -4,8 +4,9 @@
 // fields out to the fog. Everything is a handful of merged meshes (few draw calls).
 
 import * as THREE from 'three'
-import { surfaceMat, mat, registerNightLit } from './materials.js'
-import { makeCanvas } from './textures.js'
+import { surfaceMat, mat } from './materials.js'
+import { Skyline } from './skyline.js'
+import { libraryOn } from './library.js'
 import { createRng } from '../core/rng.js'
 
 const _a = new THREE.Vector3()
@@ -77,60 +78,6 @@ function cut(a, b, holes) {
   if (s < b) out.push([s, b])
   return out
 }
-/** Curtain-wall / punched-window facade: 24 m tile = 8 bays x 8 floors (3 m) */
-function facadeMaterial() {
-  const S = 512
-  const C = S / 8
-  const rng = createRng(77)
-  const alb = makeCanvas(S)
-  const emi = makeCanvas(S)
-  const rm = makeCanvas(S)
-  const a = alb.getContext('2d')
-  const e = emi.getContext('2d')
-  const r = rm.getContext('2d')
-  e.fillStyle = '#000'; e.fillRect(0, 0, S, S)
-  // wall: rough dielectric (G = roughness, B = metalness)
-  a.fillStyle = '#a9a49b'; a.fillRect(0, 0, S, S)
-  r.fillStyle = 'rgb(0,220,0)'; r.fillRect(0, 0, S, S)
-  for (let fy = 0; fy < 8; fy++) {
-    for (let fx = 0; fx < 8; fx++) {
-      const x = fx * C + 4
-      const y = fy * C + 6
-      const w = C - 8
-      const h = C - 22
-      const gl = a.createLinearGradient(0, y, 0, y + h)
-      gl.addColorStop(0, '#5d6b78'); gl.addColorStop(1, '#2c343c')
-      a.fillStyle = gl
-      a.fillRect(x, y, w, h)
-      a.fillStyle = 'rgba(0,0,0,0.25)'
-      a.fillRect(x + w / 2 - 1, y, 2, h)
-      r.fillStyle = 'rgb(0,18,230)'
-      r.fillRect(x, y, w, h)
-      if (rng.chance(0.42)) {
-        const warm = rng.chance(0.7)
-        e.fillStyle = warm ? `hsl(${rng.range(30, 44)},70%,${rng.range(45, 65)}%)` : `hsl(${rng.range(195, 215)},40%,${rng.range(55, 72)}%)`
-        e.fillRect(x + 1, y + 1, w - 2, h - 2)
-      }
-    }
-  }
-  const tex = (c, srgb) => {
-    const t = new THREE.CanvasTexture(c)
-    t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.anisotropy = 8
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace
-    return t
-  }
-  const rmt = tex(rm)
-  const m = new THREE.MeshStandardMaterial({
-    map: tex(alb, true), emissiveMap: tex(emi, true), emissive: '#ffffff',
-    roughnessMap: rmt, metalnessMap: rmt, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.3
-  })
-  m.name = 'city.facade'
-  return registerNightLit(m, 1.3, 'street')
-}
-
-const TINTS = ['#e4e0d8', '#c8ccd0', '#b3ada4', '#d2c8b6', '#a6aeb6', '#ebe6dc', '#b9a58f'].map((c) => new THREE.Color(c).toArray())
-
 /** gaps between sorted intervals */
 const gaps = (iv) => iv.slice(1).map((b, i) => [iv[i][1], b[0]])
 
@@ -160,8 +107,8 @@ export function buildSurroundings({ board, roads, seed = 7, extent = 700 }) {
   const grass = new Batch()
   const marks = new Batch()
   const yellow = new Batch()
-  const blds = new Batch()
-  const roofs = new Batch()
+  const city = new Skyline(Batch, rng)
+  const trees = []
   // asphalt everywhere around the board (slightly below the board top)
   const ay = -0.01
   asphalt.rect(-L, -L, L, -hz, ay); asphalt.rect(-L, hz, L, L, ay)
@@ -230,7 +177,7 @@ export function buildSurroundings({ board, roads, seed = 7, extent = 700 }) {
 
   const add = (m, cast = false) => { m.castShadow = cast; g.add(m); return m }
   add(asphalt.mesh(surfaceMat('asphalt', 1))).name = 'city.asphalt'
-  add(walk.mesh(surfaceMat('paving', 1)), true).name = 'city.sidewalk'
+  add(walk.mesh(surfaceMat(libraryOn() ? 'pavement' : 'paving', 1)), true).name = 'city.sidewalk'
   add(grass.mesh(surfaceMat('grass', 1))).name = 'city.grass'
   const decal = (role) => {
     const m = mat(role).clone()
@@ -241,34 +188,43 @@ export function buildSurroundings({ board, roads, seed = 7, extent = 700 }) {
   }
   add(marks.mesh(decal('marking'))).name = 'city.marks'
   add(yellow.mesh(decal('marking.yellow'))).name = 'city.marks.yellow'
-  add(blds.mesh(facadeMaterial(), { colors: true }), true).name = 'city.buildings'
-  add(roofs.mesh(surfaceMat('concrete', 1))).name = 'city.roofs'
+  for (const m of city.meshes()) g.add(m)
+  // the builder plants these (instanced): trees belong to the prefab layer
+  g.userData.trees = trees
   return g
 
   function block(x0, z0, x1, z1) {
     const d = Math.max(Math.abs((x0 + x1) / 2), Math.abs((z0 + z1) / 2))
     walk.slab(x0, z0, x1, z1, ay, sy)
-    if (rng.chance(0.1)) { grass.rect(x0 + 3, z0 + 3, x1 - 3, z1 - 3, sy + 0.02); return }
-    const nx = x1 - x0 > 40 ? 2 : 1
-    const nz = z1 - z0 > 40 ? 2 : 1
-    const m = 3
-    const gp = 3
-    const lw = (x1 - x0 - 2 * m - gp * (nx - 1)) / nx
-    const ld = (z1 - z0 - 2 * m - gp * (nz - 1)) / nz
-    for (let i = 0; i < nx; i++) {
-      for (let j = 0; j < nz; j++) {
-        if (lw < 6 || ld < 6) continue
-        const bx0 = x0 + m + i * (lw + gp) + rng.range(0, 2)
-        const bz0 = z0 + m + j * (ld + gp) + rng.range(0, 2)
-        const bx1 = bx0 + lw - rng.range(0, 4)
-        const bz1 = bz0 + ld - rng.range(0, 4)
-        const floors = d < 140 ? rng.int(3, 8) : d < 300 ? rng.int(4, 16) : rng.chance(0.15) ? rng.int(20, 40) : rng.int(5, 18)
-        const h = floors * 3
-        const u0 = rng.int(0, 7) / 8
-        const col = TINTS[rng.int(0, TINTS.length - 1)]
-        blds.box(bx0, bz0, bx1, bz1, sy, sy + h, (len, hh) => [[u0, 0], [u0 + len / 24, 0], [u0 + len / 24, hh / 24], [u0, hh / 24]], col)
-        roofs.rect(bx0, bz0, bx1, bz1, sy + h, 8)
+    // street trees on the kerb, only where a camera gets close
+    if (d < 230) {
+      const n = Math.floor((x1 - x0) / 11), k = Math.floor((z1 - z0) / 11)
+      for (let i = 0; i < n; i++) for (const z of [z0 + 1.4, z1 - 1.4]) trees.push([x0 + (i + 0.5) * ((x1 - x0) / n), z])
+      for (let j = 1; j < k - 1; j++) for (const x of [x0 + 1.4, x1 - 1.4]) trees.push([x, z0 + (j + 0.5) * ((z1 - z0) / k)])
+    }
+    const m = 5
+    const lot = [x0 + m, z0 + m, x1 - m, z1 - m]
+    const w = lot[2] - lot[0], l = lot[3] - lot[1]
+    if (w < 12 || l < 12) return
+    const use = rng.next()
+    if (use < 0.1) {
+      grass.rect(...lot, sy + 0.02)
+      if (d < 260) for (let i = 0; i < 12; i++) trees.push([rng.range(lot[0] + 3, lot[2] - 3), rng.range(lot[1] + 3, lot[3] - 3)])
+    } else if (use < 0.42) {
+      // residential: parallel slabs with a garden between them
+      const floors = rng.int(d < 160 ? 8 : 14, d < 160 ? 18 : 32)
+      grass.rect(...lot, sy + 0.02)
+      const rows = Math.max(1, Math.floor((l + 14) / 30))
+      for (let i = 0; i < rows; i++) { const c = lot[1] + (i + 0.5) * (l / rows); city.slab([lot[0] + 1, c - 7, lot[2] - 1, c + 7], sy, floors, d < 160) }
+    } else if (use < 0.72 || w > 90 || l > 90) {
+      const nx = Math.max(1, Math.round(w / 46)), nz = Math.max(1, Math.round(l / 46))
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const cw = w / nx, cl = l / nz
+        city.tower([lot[0] + i * cw + 2, lot[1] + j * cl + 2, lot[0] + (i + 1) * cw - 2, lot[1] + (j + 1) * cl - 2], sy, d < 160 ? rng.int(8, 16) : rng.int(12, 34))
       }
+    } else {
+      const split = w > 40 ? 2 : 1
+      for (let i = 0; i < split; i++) city.office([lot[0] + i * (w / split) + 1, lot[1] + rng.range(1, 6), lot[0] + (i + 1) * (w / split) - 2, lot[3] - rng.range(1, 6)], sy, rng.int(4, 9))
     }
   }
 }

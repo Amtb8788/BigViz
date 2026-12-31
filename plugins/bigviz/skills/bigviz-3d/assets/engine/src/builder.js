@@ -3,9 +3,10 @@
 // markings, baked prop buckets, entities (prefab + life + drive + agent), named places.
 
 import * as THREE from 'three'
+import { grove } from './prefabs/grove.js'
 import { buildDesk } from './render/desk.js'
 import { buildSurroundings } from './render/surroundings.js'
-import { surfaceMat, mat } from './render/materials.js'
+import { surfaceMat, mat, materialStyle, scanOn } from './render/materials.js'
 import { makeCanvas } from './render/textures.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { bake } from './prefabs/kit.js'
@@ -72,13 +73,18 @@ function slab({ x = 0, z = 0, w, d, holes = [], y = 0.02, t = 0.04 }, material) 
   return m
 }
 
+/** scanned-only surfaces fall back to a palette role in the other style */
+const scan = (name) => (scanOn() ? surfaceMat(name, 1) : null)
 const MATS = {
   asphalt: () => surfaceMat('asphalt', 1),
   concrete: () => surfaceMat('concrete', 1),
   soil: () => surfaceMat('soil', 1),
   grass: () => surfaceMat('grass', 1),
   paving: () => surfaceMat('paving', 1),
-  gravel: () => mat('gravel'),
+  gravel: () => scan('gravel') || mat('gravel'),
+  pavement: () => surfaceMat(scan('pavement') ? 'pavement' : 'paving', 1),
+  slab: () => surfaceMat(scan('slab') ? 'slab' : 'concrete', 1),
+  granite: () => surfaceMat(scan('granite') ? 'granite' : 'paving', 1),
   sand: () => mat('sand')
 }
 const groundMat = (name) => (MATS[name] ? MATS[name]() : mat(name))
@@ -91,15 +97,22 @@ export class SceneBuilder {
     this.E = engine
     this.root = engine.stage.root
     this.buckets = new Map()
+    this.poolY = 0.06 // height of the light pools: just above the scene's paving (scene.paveY)
+    this.solids = [] // boxes a camera must not enter or look through (spec.solid)
     this.places = new Map()
   }
 
   build(scene) {
     const E = this.E
     const rng = createRng(scene.meta.seed || 1)
+    if (scene.paveY) this.poolY = scene.paveY
     // diorama: desk + plinth; realistic: real-scale city ground out to the horizon
     if (E.stage.style.desk) E.stage.scene.add(buildDesk({ ...scene.desk, board: scene.board }).group)
-    else E.stage.scene.add(buildSurroundings({ board: scene.board, roads: scene.roads, seed: scene.meta?.seed }))
+    else {
+      const city = buildSurroundings({ board: scene.board, roads: scene.roads, seed: scene.meta?.seed })
+      if (city.userData.trees?.length) city.add(grove({ spots: city.userData.trees, y: 0.15, seed: 9, h: 6, far: true }).object)
+      E.stage.scene.add(city)
+    }
     this._terrain(scene)
     for (const l of scene.ground || []) this._layer(l)
     if (scene.roads) {
@@ -275,9 +288,10 @@ export class SceneBuilder {
       if (p.s) o.scale.setScalar(p.s)
       bucket.add(o)
       o.updateMatrixWorld(true)
+      if (p.solid) this.solids.push(new THREE.Box3().setFromObject(o))
       for (const gl of made.glows || []) {
         const pos = gl.pos.clone().applyMatrix4(o.matrixWorld)
-        this.E.glows.add(`${gl.group}@${bucketId}`, pos, { ...gl, poolY: 0.06 })
+        this.E.glows.add(`${gl.group}@${bucketId}`, pos, { ...gl, poolY: this.poolY })
       }
       if (made.spot && p.spot) {
         const pos = made.spot.pos.clone().applyMatrix4(o.matrixWorld)
@@ -316,6 +330,7 @@ export class SceneBuilder {
       object3d: o,
       rig: made.rig || {},
       tags: spec.tags || [],
+      indoor: spec.indoor || null,
       info: spec.info === false ? null : spec.info || { role: spec.name || spec.prefab },
       life: spec.life ? { ...spec.life } : null,
       drive: spec.drive || null,
@@ -326,6 +341,9 @@ export class SceneBuilder {
       e.agent = agent
       E.agents.add(e)
     }
+    o.updateMatrixWorld(true)
+    if (spec.solid) this.solids.push(new THREE.Box3().setFromObject(o))
+    for (const gl of made.glows || o.userData.glows || []) E.glows.add(`${gl.group}@static`, gl.pos.clone().applyMatrix4(o.matrixWorld), { ...gl, poolY: this.poolY })
     if (spec.drive && Object.keys(spec.drive).some((k) => k.startsWith('object.position'))) e.ownPos = true
     E.lifecycle.track(e)
     E.drive.track(e)

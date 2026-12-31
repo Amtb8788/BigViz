@@ -7,13 +7,14 @@ export const shots = [
   { id: 'overview', name: '全景沙盘', sub: '45° 微缩视角', type: 'static', pos: [92, 92, 118], look: [-2, 2, 2], fov: 30, hint: '整个街区在桌面上的全貌' },
   { id: 'orbit', name: '环绕', sub: '慢速环绕主楼', type: 'orbit', center: [-4, 10, 0], radius: 88, height: 62, speed: 0.05, start: 0.75, fov: 32 },
   { id: 'site', name: '工地近景', sub: '大门与场内道路', type: 'static', pos: [26, 30, 58], look: [-6, 4, 8], fov: 34 },
-  { id: 'crane', name: '塔吊驾驶室', sub: '司机视角', type: 'crane', entity: 'tc', offset: [-0.4, 2.1, -0.2], fov: 58, when: 'Day 3-14', hint: '坐进塔吊驾驶室，看吊钩下的作业面' },
+  { id: 'crane', name: '塔吊驾驶室', sub: '司机视角', type: 'crane', entity: 'tc', offset: [-0.4, 2.1, -0.2], fov: 58, when: '第 3 到 14 天', hint: '坐进塔吊驾驶室，看吊钩下的作业面' },
   { id: 'pour', name: '浇筑点', sub: '搅拌车 · 泵车 · 料斗', type: 'static', pos: [-6, 18, 44], look: [-20, 2, 14], fov: 36 },
   { id: 'yard', name: '材料堆场', sub: '叉车卸货 · 钢筋加工', type: 'static', pos: [44, 20, 18], look: [18, 1, -2], fov: 36 },
-  { id: 'deck', name: '作业面', sub: '工人随楼层上升', type: 'follow', entity: 'deck-2', dist: 16, height: 10, angle: 2.2, relative: false, orbit: 0.04, fov: 40, when: 'Day 3-12' },
-  { id: 'mixer', name: '跟随搅拌车', sub: '进场 · 倒车 · 卸料', type: 'follow', entity: 'mixer-1', dist: 20, height: 9, angle: 2.6, fov: 40, when: 'Day 2.4-12' },
+  { id: 'deck', name: '作业面', sub: '工人随楼层上升', type: 'follow', entity: 'deck-2', dist: 16, height: 10, angle: 2.2, relative: false, orbit: 0.04, fov: 40, when: '第 3 到 12 天' },
+  { id: 'mixer', name: '跟随搅拌车', sub: '进场 · 倒车 · 卸料', type: 'follow', entity: 'mixer-1', dist: 20, height: 9, angle: 2.6, fov: 40, when: '第 2 到 12 天' },
   { id: 'foreman', name: '项目经理', sub: '跟随巡场', type: 'follow', entity: 'foreman', dist: 11, height: 6, angle: 2.6, fov: 42 },
-  { id: 'hoist', name: '施工电梯', sub: '随轿厢上行', type: 'ride', entity: 'hoist', part: 'cage', offset: [0, 2, 6], lookAt: [0, 1, -6], fov: 55, when: 'Day 4.3-13.6' },
+  { id: 'dog', name: '机器狗巡检', sub: '安全巡检', type: 'follow', entity: 'dog-1', dist: 5, height: 1.6, angle: 2.6, lookY: 0.8, fov: 48 },
+  { id: 'hoist', name: '施工电梯', sub: '随轿厢上行', type: 'ride', entity: 'hoist', part: 'cage', offset: [0, 2, 6], lookAt: [0, 1, -6], fov: 55, when: '第 4 到 13 天' },
   { id: 'top', name: '俯视图纸', sub: '对照总平面', type: 'top', center: [-4, 0, 0], height: 170, tilt: 4, fov: 30 },
   // walks the kerb side of the south sidewalk (layout STREET_EYE_Z = 36): props, trees, lamps
   // and the pedestrian line are all south of it (behind the lens), the bus stops on the far

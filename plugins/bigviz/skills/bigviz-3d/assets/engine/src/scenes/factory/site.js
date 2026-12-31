@@ -60,7 +60,7 @@ export function shed({ w = 30, d = 14, h = 7.5, doors = [], label = null, louvre
     g.add(s)
   }
   bakeTree(g, { colors: true })
-  return { object: g, rig: {} }
+  return { object: g, rig: { W: w, D: d, H: h, levels: { n: 1, ground: h, fh: h, y: 0.1 } } }
 }
 
 /** one counter-flow cooling tower cell 6 x 6 m; rig.fan spins */

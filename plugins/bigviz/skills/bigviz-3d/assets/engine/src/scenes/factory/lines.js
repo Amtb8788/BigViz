@@ -17,6 +17,7 @@ const OFF = 0.3 // phase offset between neighbours
 //   pick at u = 0 (station k-1 at top dead centre), release in press k at u = 0.49
 //   (press k at TDC there). Window entries keep neighbours apart (see PressLine notes).
 const KEY_U = { pick: 0, release: 0.47 }
+const REST = { th: 0, r: 2.8, h: 3.2 } // robot pose while the line stands
 const tmp = new THREE.Vector3()
 const fract = (x) => x - Math.floor(x)
 
@@ -47,6 +48,7 @@ export class PressLine {
     this.running = true
     this.dieChange = false
     this.roll = 0
+    this.mix = 1 // 1 running .. 0 at rest
     this.status = '运行'
     // polar keyframes per robot (local frame: line along x, theta 0 = +z toward the aisle)
     // window radius: tool tip 0.45 m outside the press face, entered at die + 0.3 m
@@ -86,25 +88,26 @@ export class PressLine {
   update(dt) {
     const E = this.E
     const W = E.world
-    const hour = E.clock.hour
-    // die change window 09:30-09:55 (P3) until crane 2 reports done
-    this.dieChange = hour >= 9.5 && hour < 9.95 && !W.getVar('die.done')
-    const stop = this.dieChange
+    // stopped from the moment crane 2 asks for the P3 bolster until it is back in the press
+    const stop = (this.dieChange = !!W.getVar('die.roll') || this.roll > 0.005)
     this.running = !stop
-    if (!stop) {
+    // robots and slides ease to their rest pose and back; the line clock waits meanwhile
+    this.mix = clamp(this.mix + (stop ? -dt : dt) / 1.6, 0, 1)
+    const live = smoothstep(0, 1, this.mix)
+    if (this.mix === 1) {
       const before = Math.floor(this.t / T)
       this.t += dt
       this.strokes += Math.floor(this.t / T) - before
     }
     // bolster roll-out (P3) once crane 2 asks for it
-    const want = stop && W.getVar('die.roll') ? 1 : 0
+    const want = W.getVar('die.roll') ? 1 : 0
     this.roll = clamp(this.roll + Math.sign(want - this.roll) * dt * 0.08, 0, 1)
     W.setVar('die.rolled', this.roll)
     this.status = stop ? (this.roll > 0.98 ? '换模 · 台车已开出' : '换模中') : `运行 · ${(60 / T).toFixed(1)} SPM`
     const u = this.t / T
     this.presses.forEach((p, i) => {
       const r = p.rig
-      const s = stop ? 0 : this.stroke(i, u)
+      const s = this.stroke(i, u) * live
       r.slide.position.y = r.yOpen - s * r.stroke
       r.flywheel.rotation.x += dt * (stop ? 0.4 : 4.2)
       r.bolster.position.z = i === 2 ? this.roll * 5.2 : 0
@@ -114,14 +117,8 @@ export class PressLine {
     })
     this.robots.forEach((rb, k) => {
       const rig = rb.rig
-      let pose = polar(this.keys[k], u - k * OFF)
-      if (stop) {
-        const cur = rb._pose || pose
-        const a = Math.min(1, dt * 1.2)
-        const home = { th: 0, r: 2.8, h: 3.2 }
-        pose = { th: lerp(cur.th, home.th, a), r: lerp(cur.r, home.r, a), h: lerp(cur.h, home.h, a), held: false }
-      }
-      rb._pose = pose
+      const run = polar(this.keys[k], u - k * OFF)
+      const pose = { th: lerp(REST.th, run.th, live), r: lerp(REST.r, run.r, live), h: lerp(REST.h, run.h, live), held: run.held && this.mix === 1 }
       tmp.set(Math.sin(pose.th) * pose.r, pose.h, Math.cos(pose.th) * pose.r)
       solveIK(rig, tmp, 0)
       rig.held.visible = pose.held
@@ -139,6 +136,11 @@ export class PressLine {
         m.position.x = x
       })
     }
+  }
+
+  /** timeline jump: bolster back in the press */
+  reset() {
+    this.roll = 0
   }
 
   draw(ctx, w, h) {
@@ -167,6 +169,13 @@ export class WeldLine {
     this.status = '自动运行'
     this._spark = this.robots.map(() => 0)
     this.robots.forEach((r, i) => this._program(i))
+  }
+
+  /** timeline jump: signals are gone, so a waiting fault would never be repaired */
+  reset() {
+    this.state = 'weld'
+    this.fault = null
+    this.t = 0
   }
 
   /** random seam program for robot i (robot-local targets) */
@@ -228,7 +237,9 @@ export class WeldLine {
         this.state = 'fault'
         this.t = 0
         W.setVar(`${this.cfg.id}.faultX`, this.robots[this.fault].object3d.position.x)
+        W.drop(`${this.cfg.id}.repaired`) // left over when the last stop timed out
         W.signal(`${this.cfg.id}.fault`)
+        this.robots.forEach((r, i) => { r.rig.arc.visible = false; r.status = i === this.fault ? '报警 · 待处理' : '停线等待' })
         E.log(`${this.cfg.name} ${this.robots[this.fault].name} 报警：焊枪碰撞`, '⚠')
       } else if (all) {
         this.state = 'index'
@@ -254,6 +265,7 @@ export class WeldLine {
         fix.parts.forEach((p, i) => { p.position.x = this.X[i]; p.position.y = fix.FIX_Y + 0.02; p.visible = i > 0 })
         this.good++
         this.loaded = false
+        W.drop(`${this.cfg.id}.loaded`)
         W.signal(`${this.cfg.id}.load`)
         W.signal(`${this.cfg.id}.unload`)
         this.state = 'weld'

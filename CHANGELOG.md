@@ -4,6 +4,45 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `bigviz-3d` realistic style: scanned surfaces, photographed day / night skies, scanned people,
+  a robot dog, tree groves and a varied city around the site. Everything falls back to procedural
+  geometry when `public/library/` is missing. Sources and licences:
+  `assets/engine/public/library/SOURCES.md`; converters in `assets/engine/tools/library/`.
+- Two finished scenes: `park` (technology campus with lake, gates, garage ramps, commuters) and
+  `factory` (press line, two robot weld lines, AGV loop, high-bay store, cranes, docks). Robot
+  dogs patrol both, and the construction site.
+- `mount(host, opts)`: embed a scene in any page or framework, with `dispose()`,
+  `remount()` and cancelling through an `AbortSignal`.
+- Dashboard around the 3D scene: title bar, key numbers, device and alarm cards with charts, a
+  live picture from a second camera, a detail card and round bottom navigation. It scales from
+  phones to video walls. `mount({ header: false })` / `?header=0` leaves out the title bar for
+  pages that have their own; `view.header()` and `view.topic()` control it.
+- Buildings can be entered: click a building to lift its floors apart, a floor to cut it open, a
+  room to fly there, `Esc` to go back. Every floor of the 12 park buildings and the 3 factory
+  buildings has rooms, furniture, people and devices that fit its use. New pack option `indoor`,
+  API `twin.buildings()`, `twin.stack()`, `twin.enter(floor, building)`, `twin.inside()`.
+- Pack options `live`, `paveY`, `solid`, prefabs `robotDog` and `grove`, step `escort`.
+
+### Changed
+- The dashboard replaces the old shot dock, control panel and twin panel. Every hotkey still
+  works; `T` toggles the title bar.
+- `npm run validate` checks every registered scene; `verify.mjs` works for scenes without a
+  rising building.
+- The construction scene uses the realistic look with the new materials, people and skyline.
+
+### Fixed
+- Follow cameras no longer end up behind containers.
+- Real devices (WebSocket, MQTT) count as offline until their first message, alarms are counted
+  by the wall clock, numbers sent as text reach their thresholds, and unusable values no longer
+  stop the picture.
+- Immersive mode can be left on touch screens. Keys pressed during a short film no longer steal
+  the camera or the clock, and the film puts back the view it started from.
+- Scenes without a building under construction no longer show construction wording.
+- Leaving a scene now releases its listeners, timers and GPU memory.
+- A closed WebSocket twin adapter no longer reconnects.
+- Jumping the timeline puts down whatever a person was carrying.
+
 ## [0.2.0] - 2026-10-24
 
 ### Added

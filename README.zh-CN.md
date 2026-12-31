@@ -145,7 +145,7 @@ flowchart LR
 | 素材 | [`bigviz-assets`](plugins/bigviz/skills/bigviz-assets/SKILL.md) 技能 + CLI | 透明高清素材 + 尺寸清单 |
 | 前端开发 | [`bigviz-build`](plugins/bigviz/skills/bigviz-build/SKILL.md) 技能 + Vue 3 模板 | 可运行页面 |
 | 测试验收 | [`bigviz-qa`](plugins/bigviz/skills/bigviz-qa/SKILL.md) 技能 + CLI | 截图、叠图、验收清单 |
-| 3D 场景 | [`bigviz-3d`](plugins/bigviz/skills/bigviz-3d/SKILL.md) 技能 + three.js 引擎 | 会动的工地、工厂、园区、街道 |
+| 3D 场景 | [`bigviz-3d`](plugins/bigviz/skills/bigviz-3d/SKILL.md) 技能 + three.js 引擎 | 实景风格、会动的工地、工厂、科技园区，可嵌入其他网页 |
 | 总调度 | [`bigviz`](plugins/bigviz/skills/bigviz/SKILL.md) 技能 | 阶段推进、质量关卡、向你确认 |
 
 ```
@@ -237,7 +237,8 @@ WebGL 不可用时自动显示静态图。
 - [x] 6 个 Agent Skills、Python CLI、Vue 3 模板、3 套预设
 - [x] 快速模式：2–3 句话出第一块屏
 - [x] 实时 3D 数字孪生城市，支持交互相机
-- [ ] 更多 3D 场景（园区、工厂、地球），`bigviz shot` 支持 `--wait-for`
+- [x] 实景 3D 园区、工厂、工地（`bigviz-3d`）
+- [ ] 更多 3D 场景（街道、隧道、桥梁、地球），`bigviz shot` 支持 `--wait-for`
 - [ ] React 模板
 - [ ] 更多预设和展示图
 - [ ] 可选的本地超分辨率
@@ -255,4 +256,5 @@ WebGL 不可用时自动显示静态图。
 
 ## 许可证
 
-[MIT](LICENSE) © Amtb8788
+[MIT](LICENSE) © Amtb8788。第三方三维素材沿用各自的宽松许可：
+[来源说明](plugins/bigviz/skills/bigviz-3d/assets/engine/public/library/SOURCES.md)。

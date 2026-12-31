@@ -3,6 +3,7 @@
 
 import { setTool, setCarried } from '../prefabs/people.js'
 import { damp } from '../core/math.js'
+import { applyGait } from './gait.js'
 
 const S = Math.sin
 const J = ['hipsY', 'spineX', 'spineZ', 'headX', 'headY', 'legL', 'legR', 'armLX', 'armLZ', 'armRX', 'armRZ']
@@ -95,13 +96,15 @@ const JOINTED = {
 }
 
 /** knee flexion that keeps the foot on the ground for a given thigh angle and hip drop */
-function groundKnee(thigh, drop) {
+function groundKnee(thigh, drop, LEG) {
   const H = LEG.hip + drop - LEG.ankle
   if (Math.cos(thigh) * LEG.thigh + LEG.shin <= H) return 0
   const c = (H - LEG.thigh * Math.cos(thigh)) / LEG.shin
   if (c >= 1) return 0
   return Math.max(0, Math.acos(Math.max(-1, c)) - thigh)
 }
+
+const sole = (shin) => Math.max(-0.7, Math.min(0.9, -shin))
 
 export function animateHuman(e, dt, time, env) {
   const a = e.agent
@@ -121,10 +124,11 @@ export function animateHuman(e, dt, time, env) {
   for (const j of J) cur[j] += (p[j] - cur[j]) * k
   if (jointed) {
     for (const j of J2) cur[j] = (cur[j] ?? 0) + (p[j] - (cur[j] ?? 0)) * k
-    const drop = cur.hipsY * LEG.scale
+    const leg = r.leg || LEG
+    const drop = cur.hipsY * leg.scale
     r.hips.position.y = drop
-    r.kneeL.rotation.x = Math.max(cur.kneeL, groundKnee(cur.legL, drop))
-    r.kneeR.rotation.x = Math.max(cur.kneeR, groundKnee(cur.legR, drop))
+    r.kneeL.rotation.x = Math.max(cur.kneeL, groundKnee(cur.legL, drop, leg))
+    r.kneeR.rotation.x = Math.max(cur.kneeR, groundKnee(cur.legR, drop, leg))
     r.elbowL.rotation.x = cur.elbowL
     r.elbowR.rotation.x = cur.elbowR
   } else r.hips.position.y = cur.hipsY
@@ -138,6 +142,16 @@ export function animateHuman(e, dt, time, env) {
   r.armL.rotation.z = cur.armLZ
   r.armR.rotation.x = cur.armRX
   r.armR.rotation.z = cur.armRZ
+  if (r.footL) {
+    // scanned rig: ankles keep the soles level, captured motion replaces the walk and idle
+    r.footL.rotation.set(sole(r.legL.rotation.x + r.kneeL.rotation.x), 0, 0)
+    r.footR.rotation.set(sole(r.legR.rotation.x + r.kneeR.rotation.x), 0, 0)
+    r.legL.rotation.y = r.legL.rotation.z = r.legR.rotation.y = r.legR.rotation.z = 0
+    r.armL.rotation.y = r.armR.rotation.y = r.spine.rotation.y = r.head.rotation.z = 0
+    r.kneeL.rotation.y = r.kneeL.rotation.z = r.kneeR.rotation.y = r.kneeR.rotation.z = 0
+    r.elbowL.rotation.y = r.elbowL.rotation.z = r.elbowR.rotation.y = r.elbowR.rotation.z = 0
+    applyGait(r, a, anim, dt, time)
+  }
   // equipment follows the agent state
   const tool = a.tool !== undefined && a.tool !== null ? a.tool : ANIM_TOOL[anim] || a.defaultTool || null
   if ((r.tool?.userData.name || null) !== tool) setTool(r, tool)
