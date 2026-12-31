@@ -150,7 +150,7 @@ One brain, two toolboxes:
 | Assets | [`bigviz-assets`](plugins/bigviz/skills/bigviz-assets/SKILL.md) skill + CLI | transparent HD assets + manifest |
 | Front-end | [`bigviz-build`](plugins/bigviz/skills/bigviz-build/SKILL.md) skill + Vue 3 template | the running page |
 | QA | [`bigviz-qa`](plugins/bigviz/skills/bigviz-qa/SKILL.md) skill + CLI | screenshots, overlays, checklist |
-| 3D scenes | [`bigviz-3d`](plugins/bigviz/skills/bigviz-3d/SKILL.md) skill + three.js engine | animated sites, factories, parks, streets |
+| 3D scenes | [`bigviz-3d`](plugins/bigviz/skills/bigviz-3d/SKILL.md) skill + three.js engine | realistic animated construction site, factory and technology park, embeddable |
 | Orchestration | [`bigviz`](plugins/bigviz/skills/bigviz/SKILL.md) skill | phases, gates and your decisions |
 
 ```
@@ -247,7 +247,8 @@ back to a static image.
 - [x] Six Agent Skills, Python CLI, Vue 3 template, three presets
 - [x] Quick mode: a first screen in 2–3 replies
 - [x] Real-time 3D digital-twin city with interactive camera
-- [ ] More 3D scenes (campus, factory, globe) and `--wait-for` in `bigviz shot`
+- [x] Realistic 3D campus, factory and construction site (`bigviz-3d`)
+- [ ] More 3D scenes (street, tunnel, bridge, globe) and `--wait-for` in `bigviz shot`
 - [ ] React template
 - [ ] More presets and showcases
 - [ ] Optional local super-resolution for assets
@@ -266,4 +267,5 @@ If BigViz saves you a week of dashboard work, a ⭐ helps other people find it.
 
 ## License
 
-[MIT](LICENSE) © Amtb8788
+[MIT](LICENSE) © Amtb8788. Third-party 3D assets keep their own permissive licences:
+[sources](plugins/bigviz/skills/bigviz-3d/assets/engine/public/library/SOURCES.md).

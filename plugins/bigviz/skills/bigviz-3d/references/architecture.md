@@ -7,11 +7,12 @@
 | 能力 | 现有实现 | 局限 |
 |---|---|---|
 | 场景数据 | `scenes/<id>/index.js` 导出 JS 对象：`meta, board, desk, clock, camera, terrain, ground, roads, places, props, buckets, entities, vars, progress, timeline, shots, storyboards, autoDirector, hooks, weather` | 是 JS 模块不是 JSON，含函数（`drive`、`call` step、`hooks`），无法被后端/LLM 安全生成与校验 |
-| 资产 | `prefabs/index.js` 的 `PREFABS` 注册表，`kit.js` 用 `box/cone/group` 拼几何，`bake()` 合批 | 全部程序化盒子 + 纯色材质，天花板就是“玩具感” |
-| 渲染 | `render/stage.js` `QUALITY = low/medium/high`，`tiltshift.js` 移轴，`desk.js` 桌面与图纸 | 移轴 + 桌面 = 微缩模型语汇，与“真实城市”目标冲突 |
+| 资产 | `prefabs/index.js` 的 `PREFABS` 注册表，`kit.js` 用 `box/cone/group` 拼几何，`bake()` 合批；写实风格另有 `public/library/` 素材库（扫描贴图、天空照片、扫描人物、机器狗，来源见 `SOURCES.md`） | 建筑和设备仍是程序化几何，近看细节有限；`diorama` 风格保持纯程序化 |
+| 渲染 | `render/stage.js` `QUALITY = low/medium/high`；`style.js` 两种风格：`realistic`（照片天空、环境光、AO、跟随视野的阴影、周边城市）与 `diorama`（移轴 + 桌面） | 写实风格未做 KTX2 压缩和级联阴影 |
+| 嵌入 | `mount.js` 的 `mount(host, opts)`，返回自动化接口与 `dispose()` / `remount()`；监听器、定时器、显存由 `core/scope.js`、`render/release.js` 统一回收 | 同一页面同时只支持一个场景 |
 | 仿真 | `systems/roads.js` `RoadGraph`（nodes/edges/lane，`route()`），`agents.js` 计划（`when` + `steps`），`core/world.js` 黑板（var/signal/lock） | 无信号灯、无车道级冲突、无跟驰模型；计划是脚本化剧情不是实时状态驱动 |
 | 时间 | `clock.dayStart/dayEnd/secondsPerDay`，`progress.curves` 按天插值 | 只有“故事时间”，没有“真实时间 + 回放”的双时钟 |
-| 自动化 | `window.__diorama`（shot/day/hour/weather/quality/step/stats/entities），`scripts/verify.mjs` | 无 `validate-scene`、`record` 脚本实体（package.json 已声明） |
+| 自动化 | `window.__diorama`（shot/day/hour/weather/quality/step/stats/entities），`scripts/verify.mjs`、`validate-scene.mjs`、`record.mjs` | 真机检查需先构建 `dist/` |
 
 结论：数据驱动的骨架（实体 + 计划 + 黑板 + 路网 + 镜头）可以复用；需要替换的是“资产层 + 渲染层”，需要新增的是“孪生数据层 + 室内层 + 业务集成层”。
 

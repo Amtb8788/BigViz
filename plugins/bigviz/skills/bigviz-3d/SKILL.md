@@ -24,25 +24,27 @@ npm install
 npm run dev            # http://127.0.0.1:5173/?scene=construction
 npm run build          # dist/ (required by verify / record)
 npm run verify         # browser QA: screenshots + simulation checks + FPS -> verify-out/
-npm run validate       # static scene checks in Node (no build): -- --scene <id> | --all | --file x.json, --json, --strict
+npm run validate       # static checks of every scene in Node (no build); --scene <id> | --file x.json, --json, --strict: call the script directly
 npm run record -- --tour            # storyboard -> rec-out/*.mp4 (frame-exact; see "Record")
 npm test               # node --test test/
 node ../../scripts/new-scene.mjs <id> "<name>"   # copy scenes/_template + register (--remove to undo)
 ```
 
-URL params (`src/main.js`): `scene, day, speed, weather, hour, shot, quality (low|medium|high), fps`.
+URL params (`src/main.js`): `scene, day, speed, weather, hour, shot, quality (low|medium|high), style (realistic|diorama), fps`.
 Fixing `quality` disables auto quality.
 
 ## Engine map
 
 | Path | Role |
 |---|---|
+| `src/mount.js`, `src/api.js`, `src/main.js` | `mount(host, opts)` for embedding; automation API; standalone page (URL params) |
 | `src/engine.js`, `src/builder.js` | Engine loop; SceneBuilder (desk, terrain, ground, roads, buckets, entities, places) |
 | `src/core/` | `world.js` (entities + blackboard: vars, signals, locks), `clock.js`, `events.js`, `rng.js` |
 | `src/systems/` | `roads.js` RoadGraph, `agents.js` plans, `steps-*.js` step types, `camera.js`, `director.js`, `weather.js`, `environment.js`, `perf.js`, `recorder.js`, `timeline.js` |
 | `src/prefabs/` | `PREFABS` registry (`index.js`), procedural kit (`kit.js`), machines, vehicles, people, cranes, building |
 | `src/render/` | `stage.js` (QUALITY tiers, composer, bloom), materials, textures, desk, tilt-shift |
-| `src/scenes/` | `index.js` registry (`?scene=<id>`), `construction/` reference pack, `_template/` minimal skeleton (not registered) |
+| `src/scenes/` | `index.js` registry (`?scene=<id>`). Finished: `construction/`, `park/`, `factory/`. Still the skeleton: `street/`, `tunnel/`, `bridge/`. `_template/` is not registered |
+| `public/library/` | scanned surfaces, sky photos, people, robot dog (realistic style only); licences in `SOURCES.md`, converters in `tools/library/` |
 | `src/ui/` | HUD, dock (shots), panel, overlay |
 
 Parallel work may add: a realistic render tier + glTF asset registry with procedural fallback,
@@ -54,7 +56,7 @@ interior floors). Read those modules before authoring against them; do not assum
 1. `node ../../scripts/new-scene.mjs <id> "<name>"` (copies `src/scenes/_template/`: road, building,
    4 agents, 2 shots, 3 devices; registers it). Grow it using `construction/` as the pattern
    (`layout.js`, `props.js`, `fleet.js`, `crew.js`, `city.js`, `work.js`, `shots.js`). Run
-   `npm run validate -- --scene <id>` after every edit; fix all errors.
+   `node ../../scripts/validate-scene.mjs src/scenes --scene <id>` after every edit; fix all errors.
 2. Default export fields: `meta, board, desk, clock, camera, terrain, ground, roads, places,
    props, buckets, entities, vars, progress, timeline, shots, storyboards, autoDirector, hooks, weather`.
 3. Units are metres; +x east, +z south (toward the default camera), y up.
@@ -70,11 +72,25 @@ interior floors). Read those modules before authoring against them; do not assum
    Randomise (`wait: [a, b]`, `stagger`) so crews never move in sync.
 7. Progress: `progress.curves { name: [[day, value], ...] }` + `progress.events` (log + shot).
 8. Shots: at least 6 (verify requires `>= 6`), plus storyboards for recording.
-9. Keep `hooks` (setup / jump / update) as thin glue. New logic belongs in systems or step types
+9. Keep `hooks` (setup / jump / update / view / dispose) as thin glue. New logic belongs in systems or step types
    (`registerStep(name, handler, label)`), not in scene hooks.
 
 For realistic / twin scenes follow `references/architecture.md`: JSON-first scene DSL, every
 entity with `asset.ref` + `asset.fallback` (a PREFABS name), `twin.props` and anchors for IoT.
+
+## Realistic style and embedding
+
+- `style: 'realistic'` in the pack switches on the asset library; every library asset has a
+  procedural fallback, so a scene must also run without `public/library/`.
+- Library prefabs: `worker` / `civilian` (scanned when the library is there), `robotDog`
+  (`params.tint`; `ride` its camera with `offset: [0, 0.78, 0.35]`), `grove` (instanced trees or
+  shrubs: `spots, kind, pit, r, flowers`).
+- `walk` keeps the agent's `y`: give `y` in `spawn` / `teleport` when people stand on a raised
+  floor. `scene.paveY` lifts lamp light pools onto paving. `solid: true` on a prop or entity
+  keeps follow cameras from being blocked by it. `E.env.indoor` (0..1) dims sky light in halls.
+- Embed: `const view = await mount(el, { scene: 'park', ui: false, assetBase: '/3d/' })`, then
+  `view.shot('lake')`, `await view.remount({ scene: 'factory' })`, `view.dispose()`. Pass `signal` to cancel while loading. One mounted scene
+  per page at a time. Serve `public/library/` under `assetBase`.
 
 ## Verify (always, before claiming done)
 
@@ -150,6 +166,9 @@ Multi-agent split and BigViz integration (`TwinHero.vue` beside `CityHero.vue`):
 - Do not hard-code credentials, real intranet URLs or personal data in scenes.
 
 ## Credits
+
+Third-party assets (Poly Haven CC0, Microsoft Rocketbox MIT, Unitree Go2 model BSD-3-Clause):
+`assets/engine/public/library/SOURCES.md`. Keep that file and `licenses/` with any built site.
 
 The scene-building method draws on the `living-diorama` skill in
 [joonsp/threejs-skills](https://github.com/joonsp/threejs-skills) (MIT). This engine was written

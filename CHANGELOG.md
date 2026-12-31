@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `bigviz-3d` realistic style: scanned surfaces, photographed day / night skies, scanned people,
+  a robot dog, tree groves and a varied city around the site. Everything falls back to procedural
+  geometry when `public/library/` is missing. Sources and licences:
+  `assets/engine/public/library/SOURCES.md`; converters in `assets/engine/tools/library/`.
+- Two finished scenes: `park` (technology campus with lake, gates, garage ramps, commuters) and
+  `factory` (press line, two robot weld lines, AGV loop, high-bay store, cranes, docks). Robot
+  dogs patrol both, and the construction site.
+- `mount(host, opts)`: embed a scene in any page or framework, with `dispose()`,
+  `remount()` and cancelling through an `AbortSignal`.
+- Pack options `paveY`, `solid`, prefabs `robotDog` and `grove`, step `escort`.
+
+### Changed
+- `npm run validate` checks every registered scene; `verify.mjs` works for scenes without a
+  rising building.
+- The construction scene uses the realistic look with the new materials, people and skyline.
+
+### Fixed
+- Follow cameras no longer end up behind containers.
+- Panels no longer print "null", and scenes without a building under construction no longer
+  show construction wording.
+- Leaving a scene now releases its listeners, timers and GPU memory.
+- A closed WebSocket twin adapter no longer reconnects.
+- Jumping the timeline puts down whatever a person was carrying.
+
 ## [0.2.0] - 2026-10-24
 
 ### Added
