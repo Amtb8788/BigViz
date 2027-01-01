@@ -3,7 +3,7 @@
 //
 // URL params: scene, day, speed, weather, hour, shot, quality (low|medium|high), fps,
 //             style (realistic|diorama), twin (off|mock|ws://...|mqtt:wss://...),
-//             ui=0 (immersive), auto=1 (auto director), play=<storyboard id>, record=1
+//             ui=0 (immersive), header=0 (dashboard without the title bar), auto=1 (auto director), play=<storyboard id>, record=1
 
 import { mount } from './mount.js'
 
@@ -24,7 +24,7 @@ async function boot() {
   const view = await mount(document.getElementById('app'), {
     scene: str('scene'), day: num('day'), hour: num('hour'), speed: num('speed'), fps: num('fps'),
     weather: str('weather'), shot: str('shot'), quality: str('quality'), style: str('style'),
-    twin: twinOpts(q.get('twin')), hotkeys: 'window'
+    twin: twinOpts(q.get('twin')), header: q.get('header') !== '0', hotkeys: 'window'
   })
   if (q.get('ui') === '0') view.ui(false)
   if (q.get('auto') === '1') view.hud.toggleAuto()

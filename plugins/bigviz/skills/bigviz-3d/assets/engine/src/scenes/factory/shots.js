@@ -12,7 +12,7 @@ export const shots = [
   { id: 'crane', name: '钢卷库', sub: '行车吊运钢卷', type: 'static', pos: [-46, 5.4, -14.4], look: [-66, 2.4, -27], fov: 56 },
   { id: 'docks', name: '发货月台', sub: '倒车靠台 · 叉车装车', type: 'static', pos: [50, 5.5, 58], look: [68, 2.2, 38], fov: 52 },
   { id: 'control', name: '指挥中心', sub: '控制室俯看车间', type: 'static', pos: [-68.4, 5.9, 32.4], look: [-78, 5, 27], fov: 66 },
-  { id: 'walk', name: '自由漫游', sub: 'WASD 行走', type: 'walk', pos: [-8, 0, 13.4], yaw: Math.PI, eye: 1.75, auto: false }
+  { id: 'walk', name: '自由漫游', sub: 'WASD 行走', type: 'walk', pos: [-4, 0, 13.4], yaw: Math.PI, eye: 1.75, auto: false }
 ]
 
 const s = (shot, t, extra = {}) => ({ shot, t, ...extra })

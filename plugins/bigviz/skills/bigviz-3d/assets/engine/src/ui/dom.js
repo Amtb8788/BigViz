@@ -21,12 +21,3 @@ export function h(tag, attrs = {}, ...kids) {
 
 /** el.replaceChildren() that skips null / false (the native one prints "null") */
 export const fill = (el, ...kids) => el.replaceChildren(...kids.filter((c) => c != null && c !== false))
-
-export const ICONS = {
-  play: '▶', pause: '❚❚', rec: '●', stop: '■', auto: '◎', eye: '◐', camera: '⌖', back: '⟲',
-  orbit: '⟳', follow: '◉', dolly: '↝', crane: '⊤', ride: '⇥', top: '⊞', street: '⌂', static: '▣', walk: '⇄'
-}
-
-export function fmtDay(d) {
-  return `Day ${String(Math.floor(d)).padStart(2, '0')}`
-}

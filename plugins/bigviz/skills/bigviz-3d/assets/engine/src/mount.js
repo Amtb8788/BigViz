@@ -37,7 +37,7 @@ function buildDom(host, label) {
   const canvas = h('canvas.bv-stage', { 'aria-label': label, role: 'img' })
   const text = h('div.loading__text', { text: '正在搭建场景…' })
   const loading = h('div.bv-loading', { role: 'status' }, h('div.loading__title', { text: 'BIGVIZ 3D' }), h('div.loading__bar', {}, h('i')), text)
-  const ui = h('div.bv-ui', { 'aria-live': 'polite' })
+  const ui = h('div.bv-ui')
   const parts = [canvas, h('div.bv-tilt', { 'aria-hidden': 'true' }, h('i'), h('i')), ui, loading]
   host.classList.add('bigviz')
   host.append(...parts)
@@ -65,6 +65,7 @@ function keyTarget(host, hotkeys, scope) {
  * @param {object} [opts]
  * @param {string|object} [opts.scene] scene id (scenes/index.js) or a scene pack object
  * @param {boolean} [opts.ui] false = canvas only, bring your own controls
+ * @param {boolean} [opts.header] false = dashboard without its title bar, for pages that have one
  * @param {boolean|'window'} [opts.hotkeys] true = while the scene has focus (default)
  * @param {string} [opts.assetBase] URL prefix of the models / textures folder
  * @param {number} [opts.day] @param {number} [opts.hour] @param {number} [opts.speed]
@@ -134,7 +135,7 @@ function present(host, opts, session, engine, dom) {
   if (opts.speed != null) engine.clock.speed = opts.speed
   if (opts.weather) engine.weather.set(opts.weather)
   if (opts.hour != null) engine.clock.lockHour = opts.hour
-  const hud = opts.ui === false ? null : new HUD(engine, dom.ui)
+  const hud = opts.ui === false ? null : new HUD(engine, dom.ui, { header: opts.header })
   const api = createApi(engine, hud)
   if (opts.shot) api.shot(opts.shot, 0)
   engine.start()

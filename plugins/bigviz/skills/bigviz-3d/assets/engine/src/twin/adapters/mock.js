@@ -121,6 +121,23 @@ export class MockAdapter extends BaseAdapter {
     p.ex = { peak, i: 0, up: hold?.up ?? rng.int(3, 6), hold: hold?.hold ?? rng.int(4, 8), down: hold?.down ?? rng.int(6, 14) }
   }
 
+  /** made-up alarms of a past day, so demo charts have a history: same seed + day = same list */
+  backfill(day) {
+    const props = this.gens.flatMap((g) => g.props).filter((p) => p.spec.warn != null || p.spec.warnLow != null)
+    if (!props.length) return []
+    const rng = createRng(hashSeed(`${this.seed}:past:${day}`))
+    const out = []
+    for (let hour = 0; hour < 24; hour++) {
+      const busy = hour >= 7 && hour < 19
+      const n = rng.int(0, busy ? 3 : 1)
+      for (let i = 0; i < n; i++) {
+        const { spec, key } = props[rng.int(0, props.length - 1)]
+        out.push({ hour: hour + i / 4, name: spec.name || key })
+      }
+    }
+    return out
+  }
+
   /** force an excursion (demos / tests): level 'warn' | 'critical' */
   trigger(deviceId, prop, level = 'critical') {
     const g = this.gens.find((x) => x.d.id === deviceId)

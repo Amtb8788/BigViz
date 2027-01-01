@@ -1,101 +1,171 @@
-// HUD composition + director bar (bottom-centre) + hotkeys + immersive mode + help.
+// Dashboard around the scene: header + numbers, two card columns, detail card, bottom
+// navigation, settings, labels. Also the short-film player used by the UI and the API.
 
 import { h } from './dom.js'
-import { Panel } from './panel.js'
-import { ShotDock } from './dock.js'
-import { Overlay } from './overlay.js'
-import { Recorder } from '../systems/recorder.js'
-import { TwinPanel, TWIN_HELP } from './twin.js'
+import { icon } from './icons.js'
+import { Popups } from './blocks.js'
+import { Header } from './header.js'
+import { buildCards } from './cards.js'
+import { LiveView } from './live.js'
+import { Detail } from './detail.js'
+import { Nav } from './nav.js'
+import { Settings } from './settings.js'
+import { Labels } from './labels.js'
+import { Help, bindKeys } from './keys.js'
 
-const HELP = [
-  ['1-9 / 0', '切换镜头'], ['空格', '暂停 / 继续'], ['[ ]', '前一天 / 后一天'], ['- =', '减速 / 加速'],
-  ['H', '沉浸模式（隐藏界面）'], ['R', '开始 / 停止录制'], ['P', '播放分镜'], ['A', '智能导播'],
-  ['L', '电影遮幅'], ['F', '跟随选中对象'], ['Esc', '自由视角'], ['W A S D', '漫游模式行走'], ['?', '快捷键']
-]
+/** topic -> card ids of the left and right column */
+const LAYOUT = {
+  overview: [['overview', 'types', 'handling', 'trend'], ['live', 'kinds', 'latest', 'activity']],
+  alarms: [['handling', 'kinds', 'trend'], ['live', 'latest']],
+  ops: [['overview', 'types', 'activity'], ['live', 'devices']]
+}
 
 export class HUD {
-  constructor(engine, root) {
+  /** @param {object} engine @param {HTMLElement} root @param {{ header?: boolean }} opts */
+  constructor(engine, root, { header = true } = {}) {
     this.E = engine
     this.root = root
-    this.panel = new Panel(engine, root)
-    this.dock = new ShotDock(engine, root)
-    this.overlay = new Overlay(engine, root)
-    if (engine.twin) this.twin = new TwinPanel(engine, root)
-    this._directorBar()
-    this._help()
-    this._keys()
+    this.topic = 'overview'
+    this.pops = new Popups(engine)
+    this.labels = new Labels(engine, root)
+    this.cards = [...buildCards(engine, this), new LiveView(engine)]
+    this.header = new Header(engine, root, this)
+    this._columns()
+    this.nav = new Nav(engine, root, this)
+    this.settings = new Settings(engine, this)
+    this.pops.bind(this.header.setBtn, this.settings.el, () => this.settings.sync())
+    root.append(this.settings.el, h('div.letterbox', { 'aria-hidden': 'true' }, h('i'), h('i')))
+    this.helpBox = new Help(engine, root)
+    // the only control left in immersive mode, for screens without a keyboard
+    this.showBtn = h('button.btn.show-ui', { onclick: () => this.leave() }, icon('hide'), '显示界面')
+    this.showBtn.hidden = true
+    root.append(this.showBtn)
+    this.setHeader(header)
+    this.layout()
+    bindKeys(engine, this)
     engine.director.onChange(() => this.sync())
     engine.camera.onChange(() => this.sync())
+    engine.perf.onChange(() => this.settings.sync())
+    engine.twin?.adapter?.onStatus?.(() => this.header.sync())
+    engine.scope.every(500, () => this.tick())
     this.sync()
   }
 
-  _directorBar() {
-    const E = this.E
-    const boards = E.scene.storyboards || []
-    this.boardSel = h('select.select', { 'aria-label': '分镜脚本' }, ...boards.map((b, i) => h('option', { value: i, text: `${b.name} · ${Math.round(b.segments.reduce((a, s) => a + s.t, 0))}s` })))
-    this.playBtn = h('button.btn.btn--primary', { onclick: () => this.toggleBoard(false) }, '▶ 分镜')
-    this.recBtn = h('button.btn.btn--rec', { onclick: () => this.toggleBoard(true), disabled: !Recorder.supported() }, '● 录制成片')
-    this.autoBtn = h('button.btn', { onclick: () => this.toggleAuto() }, '◎ 智能导播')
-    this.boxBtn = h('button.btn', { onclick: () => this.letterbox() }, '▭ 遮幅')
-    this.immBtn = h('button.btn', { onclick: () => this.immersive() }, '◐ 沉浸')
-    this.freeBtn = h('button.btn', { onclick: () => E.camera.free() }, '⌖ 自由视角')
-    this.bar = h('div.bar__progress', {}, h('i'))
-    this.director = h('section.director', { 'aria-label': '导演台' },
-      h('div.row', {}, this.boardSel, this.playBtn, this.recBtn, this.autoBtn),
-      h('div.row', {}, this.freeBtn, this.boxBtn, this.immBtn, (this.status = h('span.director__status'))),
-      this.bar
-    )
-    this.root.append(this.director)
-    this.letterboxEl = h('div.letterbox', { 'aria-hidden': 'true' }, h('i'), h('i'))
-    this.root.append(this.letterboxEl)
-    E.bus.on('frame', () => {
-      if (E.director.playing) this.bar.firstChild.style.width = `${E.director.progress * 100}%`
-    })
+  _columns() {
+    this.left = h('aside.col.col--l', { 'aria-label': '左侧数据' })
+    this.right = h('aside.col.col--r', { 'aria-label': '右侧数据' })
+    this.detail = new Detail(this.E, this)
+    // narrow containers: the columns are drawers behind these two buttons
+    const drawer = (side, name, ic) => h(`button.drawer.drawer--${side}`, { 'aria-label': name, 'aria-expanded': 'false', onclick: () => this.drawer(side) }, icon(ic), h('span', { text: name }))
+    this.drawers = { l: drawer('l', '数据', 'panels'), r: drawer('r', '动态', 'alert') }
+    this.root.append(this.left, this.right, this.drawers.l, this.drawers.r)
   }
 
-  _help() {
-    this.helpEl = h('div.help', { role: 'dialog', 'aria-label': '快捷键' },
-      h('div.help__card', {}, h('h2', { text: '快捷键' }), h('dl', {}, ...[...HELP, ...(this.twin ? TWIN_HELP : [])].flatMap(([k, v]) => [h('dt', {}, h('kbd', { text: k })), h('dd', { text: v })])), h('button.btn', { onclick: () => (this.helpEl.hidden = true) }, '关闭'))
-    )
-    this.helpEl.hidden = true
-    this.root.append(this.helpEl, h('button.helpbtn', { 'aria-label': '快捷键帮助', onclick: () => (this.helpEl.hidden = !this.helpEl.hidden) }, '?'))
+  /** open one drawer and close the other; opening an open one closes it */
+  drawer(side) {
+    for (const [s, el] of [['l', this.left], ['r', this.right]]) {
+      const open = el.classList.toggle('is-open', s === side && !el.classList.contains('is-open'))
+      this.drawers[s].setAttribute('aria-expanded', String(open))
+    }
   }
 
-  _keys() {
-    const E = this.E
-    E.scope.on(E.keyTarget, 'keydown', (e) => {
-      if (e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey) return
-      const walk = E.camera.mode === 'walk'
-      switch (e.key) {
-        case ' ': e.preventDefault(); this.panel.togglePlay(); break
-        case '[': E.jumpTo(Math.max(E.clock.dayStart, Math.floor(E.clock.day) - 1 + 0.15)); break
-        case ']': E.jumpTo(Math.floor(E.clock.day) + 1 + 0.15); break
-        case '-': this._speed(-1); break
-        case '=': case '+': this._speed(1); break
-        case 'h': case 'H': this.immersive(); break
-        case 'r': case 'R': this.toggleBoard(true); break
-        case 'p': case 'P': this.toggleBoard(false); break
-        case 'a': case 'A': if (!walk) this.toggleAuto(); break
-        case 'l': case 'L': this.letterbox(); break
-        case 'f': case 'F': if (E.picker.selected) E.camera.follow(E.picker.selected); break
-        case 'Escape': E.director.stop(); E.director.stopAuto(); E.camera.free(); E.host.classList.remove('immersive'); this.helpEl.hidden = true; break
-        case '?': this.helpEl.hidden = !this.helpEl.hidden; break
-      }
-      this.panel.sync()
-    })
+  /** put the cards of the current topic into the columns, leaving out the ones switched off */
+  layout() {
+    const by = new Map(this.cards.map((c) => [c.id, c]))
+    const [l, r] = LAYOUT[this.topic].map((ids) => ids.map((id) => by.get(id)).filter((c) => c && !c.off).map((c) => c.el))
+    this.left.replaceChildren(...l)
+    this.right.replaceChildren(this.detail.el, ...r)
+    this.root.classList.toggle('no-left', !l.length)
+    this.tick()
   }
 
-  _speed(dir) {
-    const S = [0.25, 0.5, 1, 2, 4, 8, 16]
-    const c = this.E.clock
-    const i = Math.max(0, S.indexOf(c.speed))
-    c.speed = S[Math.max(0, Math.min(S.length - 1, i + dir))]
+  setTopic(id) {
+    if (!LAYOUT[id]) return
+    this.topic = id
+    this.layout()
   }
 
-  toggleBoard(record) {
-    const E = this.E
-    if (E.director.playing) E.director.stop()
-    else this.playBoard(E.scene.storyboards?.[+this.boardSel.value || 0], record)
+  showDetail(on) {
+    this.right.classList.toggle('has-detail', on)
+    if (on && !this.right.classList.contains('is-open')) this.drawer('r')
+  }
+
+  /** @param {boolean} [on] omit to toggle @returns {boolean} whether the header shows now */
+  setHeader(on = this.root.classList.contains('no-header')) {
+    this.root.classList.toggle('no-header', !on)
+    return on
+  }
+
+  /** select a device or place and fly there */
+  goto(id) {
+    this.E.director.stopAuto()
+    this.E.picker.select(null)
+    this.E.twin.select(id)
+    this.E.twin.flyTo(id)
+  }
+
+  isNight() {
+    const hour = this.E.clock.hour
+    return hour >= 19 || hour < 6
+  }
+
+  toggleNight() {
+    this.E.clock.lockHour = this.isNight() ? 12 : 21.5
+    this.sync()
+  }
+
+  toggleInterior() {
+    const T = this.E.twin
+    const I = T.interior
+    if (I.active) return I.exit()
+    // go to the floor of whatever is selected, otherwise to the highest finished one
+    const node = T.selected?.node || (T.selected?.device && T.hostOf(T.selected.device))
+    const floor = node ? T.model.floorOf(node).floor : null
+    I.enter(floor?.floor)
+  }
+
+  toggleAuto() {
+    const D = this.E.director
+    if (D.auto) D.stopAuto()
+    else D.startAuto(this.E.scene.autoDirector || {})
+    this.sync()
+  }
+
+  help() {
+    if (this.E.director.playing) return
+    if (this.E.host.classList.contains('immersive')) this.leave()
+    this.pops.close()
+    this.helpBox.toggle()
+  }
+
+  letterbox(force) {
+    this.E.host.classList.toggle('letterboxed', force)
+  }
+
+  /** hide everything but the scene, or bring it back; a running film keeps its own rules */
+  immersive(on = !this.E.host.classList.contains('immersive')) {
+    if (this.E.director.playing) return
+    this._closeBoxes()
+    this.E.host.classList.toggle('immersive', on)
+    this.showBtn.hidden = !on
+    this._keepFocus()
+  }
+
+  /** the focused button may just have been hidden: the scene takes over, so hotkeys go on working */
+  _keepFocus() {
+    const a = document.activeElement
+    if (!a || a === document.body || this.E.host.contains(a)) this.E.host.focus({ preventScroll: true })
+  }
+
+  /** back to the full dashboard from a film or from immersive mode */
+  leave() {
+    if (this.E.director.playing) this.E.director.stop()
+    this.immersive(false)
+  }
+
+  _closeBoxes() {
+    this.pops.close()
+    if (!this.helpBox.el.hidden) this.helpBox.toggle(false)
   }
 
   /** Play a storyboard full screen (letterbox, no chrome), optionally recording it */
@@ -107,9 +177,14 @@ export class HUD {
     // the board before this one may still be closing its recording and restoring the view
     if (this._closing) await this._closing
     if (E.scope.disposed || turn !== this._turn) return
-    this.boardSel.value = E.scene.storyboards.indexOf(board)
-    const prev = { speed: E.clock.speed, weather: E.weather.current, lockHour: E.clock.lockHour }
+    this._closeBoxes()
+    const on = (c) => E.host.classList.contains(c)
+    const prev = { speed: E.clock.speed, weather: E.weather.current, lockHour: E.clock.lockHour, immersive: on('immersive'), letterbox: on('letterboxed') }
+    // a paused scene would give a film without any movement
+    if (!prev.speed) E.clock.speed = 1
     E.host.classList.add('immersive', 'directing')
+    this.showBtn.hidden = false
+    this._keepFocus()
     if (board.letterbox) this.letterbox(true)
     if (record) {
       E.recorder.overlay.letterbox = !!board.letterbox
@@ -126,41 +201,34 @@ export class HUD {
   /** Close the recording and put back what the storyboard changed */
   async _endBoard(board, prev) {
     const E = this.E
-    E.host.classList.remove('immersive', 'directing')
-    this.letterbox(false)
+    E.host.classList.remove('directing')
+    E.host.classList.toggle('immersive', prev.immersive)
+    this.showBtn.hidden = !prev.immersive
+    this.letterbox(prev.letterbox)
+    // before the wait below: a shot or tour picked in the meantime must not be cancelled
+    E.camera.free()
     if (E.recorder.recording) await E.recorder.stop({ name: board.id })
     if (E.scope.disposed) return
     E.stage.setForcePost(false)
     E.weather.set(prev.weather)
     E.clock.lockHour = prev.lockHour
-    E.clock.speed = prev.speed || 1
-    E.camera.free()
+    E.clock.speed = prev.speed
     this.sync()
-  }
-
-  toggleAuto() {
-    const D = this.E.director
-    if (D.auto) D.stopAuto()
-    else D.startAuto(this.E.scene.autoDirector || {})
-    this.sync()
-  }
-
-  letterbox(force) {
-    this.E.host.classList.toggle('letterboxed', force)
-  }
-
-  immersive() {
-    this.E.host.classList.toggle('immersive')
   }
 
   sync() {
-    const E = this.E
-    const D = E.director
-    this.playBtn.textContent = D.playing && !E.recorder.recording ? '■ 停止' : '▶ 分镜'
-    this.recBtn.textContent = E.recorder.recording ? '■ 停止录制' : '● 录制成片'
-    this.recBtn.classList.toggle('is-on', E.recorder.recording)
-    this.autoBtn.classList.toggle('is-on', D.auto)
-    const shot = E.camera.shot
-    this.status.textContent = D.playing ? `分镜 ${D.board.name}` : E.camera.mode === 'walk' ? '漫游中 · WASD 移动，拖拽转向' : shot ? `镜头：${shot.name}` : '自由视角 · 拖拽旋转 / 右键平移 / 滚轮缩放'
+    this.header.sync()
+    this.nav.sync()
+    this.settings.sync()
+  }
+
+  tick() {
+    if (this.E.host.classList.contains('immersive')) return
+    for (const c of this.cards) if (c.el.isConnected) c.tick()
+    this.header.tick()
+    this.detail.tick()
+    this.nav.tick()
+    this.header.sync()
+    if (!this.settings.el.hidden) this.settings.sync()
   }
 }

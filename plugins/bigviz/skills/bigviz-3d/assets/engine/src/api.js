@@ -15,7 +15,7 @@ function twinApi(E) {
     ingest: (topic, payload) => T.store.ingest(topic, payload),
     set: (id, values) => T.store.set(id, values),
     trigger: (id, prop, level) => T.adapter?.trigger?.(id, prop, level) ?? false,
-    select: (ref) => { T.select(ref); return !!T.selected },
+    select: (ref) => { E.picker.select(null); T.select(ref); return !!T.selected },
     flyTo: (ref) => T.flyTo(ref),
     enter: (floor) => T.interior.enter(floor == null ? undefined : floor - 1),
     exit: () => T.interior.exit(),
@@ -45,6 +45,10 @@ export function createApi(E, hud) {
     weather: (w) => { if (w) E.weather.set(w); return E.weather.current },
     quality: (qq) => { if (qq) { E.perf.auto = qq === 'auto'; if (qq !== 'auto') E.stage.setQuality(qq) } return E.stage.quality },
     ui: (on) => E.host.classList.toggle('immersive', on === false),
+    /** show / hide the title bar; no argument toggles */
+    header: (on) => hud?.setHeader(on) ?? false,
+    /** 'overview' | 'alarms' | 'ops': which cards the side columns show */
+    topic: (id) => { if (id) hud?.setTopic(id); return hud?.topic ?? null },
     play: (id, record = false) => {
       const board = (E.scene.storyboards || []).find((b) => b.id === id)
       if (!board) return false

@@ -12,6 +12,7 @@ import { DeviceMarkers } from './markers.js'
 import { InteriorController } from './interior.js'
 import { findSignal, readSignal, readQueue, signalPos } from './signals.js'
 import { cyclePick, roomAt } from './declutter.js'
+import { AlarmHistory, hhmm, wallTime } from './history.js'
 
 export { DEVICE_TYPES }
 
@@ -34,30 +35,54 @@ export class Twin {
       if (d.attachTo && !this.model.get(d.attachTo) && d.meta.signal == null) console.warn(`[twin] device "${d.id}" attaches to unknown node "${d.attachTo}"`)
     }
     const prefix = cfg.prefix || 'site'
-    this.store = new TwinStore(this.registry, { bindings: cfg.bindings, topic: `${prefix}/{device}/telemetry`, staleAfter: cfg.staleAfter ?? 0, now: () => this.E.time * 1000 })
+    const acfg = opts.adapter ?? cfg.adapter ?? { type: 'mock' }
+    this.adapter = acfg === false ? null : typeof acfg.subscribe === 'function' ? acfg : createAdapter({ prefix, ...acfg }, { devices: this.registry.all(), live: (d, k) => this._live(d, k) })
+    /** demo data lives in the time of the scene, real devices in the time of the wall clock */
+    this.demo = !!this.adapter?.backfill
+    this.store = new TwinStore(this.registry, { bindings: cfg.bindings, topic: `${prefix}/{device}/telemetry`, staleAfter: cfg.staleAfter ?? 0, online: this.demo, now: () => this.E.time * 1000 })
     this.selected = null
     this.listeners = new Set()
     this.interior = new InteriorController(this)
     this.markers = new DeviceMarkers(this)
     this.store.on('alarm', (a) => {
-      a.clock = engine.clock.label()
+      a.when = this.now().text
       if (a.level === 'critical') engine.log(`${a.deviceName} ${a.propName}报警`, '⚠')
     })
-    const acfg = opts.adapter ?? cfg.adapter ?? { type: 'mock' }
-    this.adapter = acfg === false ? null : createAdapter({ prefix, ...acfg }, { devices: this.registry.all(), live: (d, k) => this._live(d, k) })
+    this.history = new AlarmHistory({ ...this.now(), backfill: this.demo ? (day) => this.adapter.backfill(day) : null })
+    // `info` is a notice, and a warning that turns critical is still the same alarm
+    this.store.on('alarm', (a) => {
+      if (a.level === 'info' || a.from === 'warn') return
+      // messages keep coming while a hidden tab draws no frames
+      this._syncHistory()
+      this.history.add(this.now().hour, a.propName)
+    })
     if (this.adapter) {
       this.offs = this.store.filters().map((f) => this.adapter.subscribe(f, (p, topic) => this.store.ingest(topic, p)))
       this.adapter.connect?.().catch((err) => console.warn('[twin] adapter connect failed', err?.message || err))
     }
+    engine.bus.on('timeline.jump', () => { if (this.demo) this._syncHistory(true) })
     engine.bus.on('select', (e) => this._onPick(e))
   }
 
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn) }
   _emit() { this.listeners.forEach((f) => f(this)) }
 
+  /** time that alarms are counted by @returns {{ day: number, hour: number, text: string }} */
+  now() {
+    if (!this.demo) return wallTime(new Date())
+    const c = this.E.clock
+    return { day: c.wholeDay, hour: c.flowHour, text: `第 ${c.wholeDay} 天 ${hhmm(c.flowHour)}` }
+  }
+
+  _syncHistory(jumped = false) {
+    const { day, hour } = this.now()
+    this.history.sync(day, hour, jumped)
+  }
+
   /** per frame, after progress / lifecycle / agents, before render */
   update(dt) {
     if (!(dt > 0)) dt = 0
+    this._syncHistory()
     this.adapter?.tick?.(dt)
     this.store.checkStale()
     this.interior.update()

@@ -222,6 +222,7 @@ export class Engine {
     this.twin?.update(dt)
     for (const b of this.bubbles) b.t -= dt
     this.bubbles = this.bubbles.filter((b) => b.t > 0)
+    this.bus.emit('frame.before', dt)
     this.stage.render()
     this.recorder.frame()
     this.bus.emit('frame', dt)

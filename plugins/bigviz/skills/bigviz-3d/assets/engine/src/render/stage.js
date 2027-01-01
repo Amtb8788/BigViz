@@ -286,6 +286,35 @@ export class Stage {
     return c.toDataURL('image/jpeg', 0.82)
   }
 
+  /**
+   * Draw a second view into a 2D canvas (live picture card). Uses the lower left corner of the
+   * main canvas, so call it before render(): the main picture then covers it. Shadows are the
+   * ones of the last main frame.
+   */
+  preview(camera, ctx) {
+    const R = this.renderer
+    const fit = Math.min(1, this.canvas.width / ctx.canvas.width, this.canvas.height / ctx.canvas.height)
+    const W = Math.floor(ctx.canvas.width * fit)
+    const H = Math.floor(ctx.canvas.height * fit)
+    const k = R.getPixelRatio()
+    const shadows = R.shadowMap.autoUpdate
+    camera.aspect = W / H
+    camera.updateProjectionMatrix()
+    this.skyRig?.follow(camera)
+    R.shadowMap.autoUpdate = false
+    R.setViewport(0, 0, W / k, H / k)
+    R.setScissor(0, 0, W / k, H / k)
+    R.setScissorTest(true)
+    try {
+      R.render(this.scene, camera)
+      ctx.drawImage(this.canvas, 0, this.canvas.height - H, W, H, 0, 0, ctx.canvas.width, ctx.canvas.height)
+    } finally {
+      R.setScissorTest(false)
+      R.setViewport(0, 0, this.size.w, this.size.h)
+      R.shadowMap.autoUpdate = shadows
+    }
+  }
+
   /** medium quality: tilt-shift as a CSS backdrop blur overlay (no extra GPU passes in WebGL) */
   _cssTilt() {
     const on = !!this.q.cssTilt && this.tilt.enabled && !this.forcePost
