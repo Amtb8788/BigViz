@@ -14,17 +14,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   dogs patrol both, and the construction site.
 - `mount(host, opts)`: embed a scene in any page or framework, with `dispose()`,
   `remount()` and cancelling through an `AbortSignal`.
-- Pack options `paveY`, `solid`, prefabs `robotDog` and `grove`, step `escort`.
+- Dashboard around the 3D scene: title bar, key numbers, device and alarm cards with charts, a
+  live picture from a second camera, a detail card and round bottom navigation. It scales from
+  phones to video walls. `mount({ header: false })` / `?header=0` leaves out the title bar for
+  pages that have their own; `view.header()` and `view.topic()` control it.
+- Pack options `live`, `paveY`, `solid`, prefabs `robotDog` and `grove`, step `escort`.
 
 ### Changed
+- The dashboard replaces the old shot dock, control panel and twin panel. Every hotkey still
+  works; `T` toggles the title bar.
 - `npm run validate` checks every registered scene; `verify.mjs` works for scenes without a
   rising building.
 - The construction scene uses the realistic look with the new materials, people and skyline.
 
 ### Fixed
 - Follow cameras no longer end up behind containers.
-- Panels no longer print "null", and scenes without a building under construction no longer
-  show construction wording.
+- Real devices (WebSocket, MQTT) count as offline until their first message, alarms are counted
+  by the wall clock, numbers sent as text reach their thresholds, and unusable values no longer
+  stop the picture.
+- Immersive mode can be left on touch screens. Keys pressed during a short film no longer steal
+  the camera or the clock, and the film puts back the view it started from.
+- Scenes without a building under construction no longer show construction wording.
 - Leaving a scene now releases its listeners, timers and GPU memory.
 - A closed WebSocket twin adapter no longer reconnects.
 - Jumping the timeline puts down whatever a person was carrying.

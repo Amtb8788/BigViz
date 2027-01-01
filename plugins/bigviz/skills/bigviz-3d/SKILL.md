@@ -45,7 +45,7 @@ Fixing `quality` disables auto quality.
 | `src/render/` | `stage.js` (QUALITY tiers, composer, bloom), materials, textures, desk, tilt-shift |
 | `src/scenes/` | `index.js` registry (`?scene=<id>`). Finished: `construction/`, `park/`, `factory/`. Still the skeleton: `street/`, `tunnel/`, `bridge/`. `_template/` is not registered |
 | `public/library/` | scanned surfaces, sky photos, people, robot dog (realistic style only); licences in `SOURCES.md`, converters in `tools/library/` |
-| `src/ui/` | HUD, dock (shots), panel, overlay |
+| `src/ui/` | Dashboard: `hud.js` (layout per topic), `header.js`, `cards.js` + `charts.js` (side columns), `live.js` (second camera), `detail.js`, `nav.js` (bottom navigation), `settings.js`, `keys.js` |
 
 Parallel work may add: a realistic render tier + glTF asset registry with procedural fallback,
 traffic intersections/signals, and `src/twin/` (devices, bindings, mock telemetry, alarms,
@@ -58,7 +58,8 @@ interior floors). Read those modules before authoring against them; do not assum
    (`layout.js`, `props.js`, `fleet.js`, `crew.js`, `city.js`, `work.js`, `shots.js`). Run
    `node ../../scripts/validate-scene.mjs src/scenes --scene <id>` after every edit; fix all errors.
 2. Default export fields: `meta, board, desk, clock, camera, terrain, ground, roads, places,
-   props, buckets, entities, vars, progress, timeline, shots, storyboards, autoDirector, hooks, weather`.
+   props, buckets, entities, vars, progress, timeline, shots, storyboards, autoDirector, hooks, weather`,
+   `live` (id of the shot shown in the live picture card).
 3. Units are metres; +x east, +z south (toward the default camera), y up.
 4. Roads: `roads.nodes { id: [x, z] }`, `roads.edges [[a, b, { lane, width, site, dashes, surface }]]`.
    Give every vehicle entrance an off-board node (`offE`, `offW`) and use `hide/teleport/show/drive`.
@@ -88,9 +89,11 @@ entity with `asset.ref` + `asset.fallback` (a PREFABS name), `twin.props` and an
 - `walk` keeps the agent's `y`: give `y` in `spawn` / `teleport` when people stand on a raised
   floor. `scene.paveY` lifts lamp light pools onto paving. `solid: true` on a prop or entity
   keeps follow cameras from being blocked by it. `E.env.indoor` (0..1) dims sky light in halls.
-- Embed: `const view = await mount(el, { scene: 'park', ui: false, assetBase: '/3d/' })`, then
-  `view.shot('lake')`, `await view.remount({ scene: 'factory' })`, `view.dispose()`. Pass `signal` to cancel while loading. One mounted scene
-  per page at a time. Serve `public/library/` under `assetBase`.
+- Embed: `const view = await mount(el, { scene: 'park', header: false, assetBase: '/3d/' })`, then
+  `view.shot('lake')`, `view.topic('alarms')`, `await view.remount({ scene: 'factory' })`,
+  `view.dispose()`. `header: false` (page: `?header=0`) drops the title bar for pages that have
+  their own; `ui: false` drops every panel. Pass `signal` to cancel while loading. One mounted
+  scene per page at a time. Serve `public/library/` under `assetBase`.
 
 ## Verify (always, before claiming done)
 
