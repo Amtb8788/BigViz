@@ -178,3 +178,17 @@ test('a fault text keeps the alarm, a silent device gets a quiet marker', () => 
   store.ingest('site/env/telemetry', { pm25: 'N/A' })
   assert.equal(store.alarms().length, 1)
 })
+
+test('a device that leaves takes its open alarms with it', () => {
+  const reg = new DeviceRegistry()
+  reg.add({ id: 'm1', type: 'electricMeter', name: 'M1' })
+  const store = new TwinStore(reg)
+  const cleared = []
+  store.on('clear', (a) => cleared.push(a.device))
+  const prop = Object.keys(reg.get('m1').props).find((k) => reg.get('m1').props[k].alarm != null)
+  store.ingest('site/m1/telemetry', { [prop]: reg.get('m1').props[prop].alarm + 1 })
+  assert.equal(store.alarms().length, 1)
+  store.forget('m1')
+  assert.equal(store.alarms().length, 0)
+  assert.deepEqual(cleared, ['m1'])
+})

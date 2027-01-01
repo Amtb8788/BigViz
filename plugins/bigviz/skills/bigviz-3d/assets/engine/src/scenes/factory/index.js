@@ -18,6 +18,7 @@ import { shed, coolingTower, transformer, gatehouse, pipeRack } from './site.js'
 import { PressLine, WeldLine } from './lines.js'
 import { crane1, crane2, agvs, forklifts, trucks } from './fleet.js'
 import { people } from './crew.js'
+import { buildings } from './floors.js'
 import { machines, props, hallEntity, weldX } from './plant.js'
 import { shots, storyboards, autoDirector } from './shots.js'
 import { SCENE_DEVICES } from './devices.js'
@@ -64,6 +65,9 @@ function cutAway(E, rig) {
   const t = E.camera.pose.look
   // the pack's own shots say whether to cut; focus / follow on a picked object cut when it is indoors
   if (shot) live.cut = SHOT_IDS.has(shot.id) ? !!shot.cut : Math.abs(t.x) < HALL.x1 && Math.abs(t.z) < HALL.z1
+  // looking into the office from above: the rafters over it would cross the picture
+  const I = E.twin?.interior
+  rig.nook.visible = !(I?.active && I.view.id === 'office')
   E.env.indoor = openHall(rig, live.cut, E.camera.camera.position) ? 1 : 0
 }
 
@@ -149,7 +153,7 @@ export default {
   clock: { dayStart: 1, dayEnd: 8, secondsPerDay: 300, daylight: 0.72, startDay: 1.42, loop: true },
   camera: { home: 'overview', bounds: { x: 120, z: 100 }, minDist: 3, maxDist: 320 },
   ground, roads, places, props,
-  entities: [hallEntity, ...machines, crane1, crane2, ...agvs, ...forklifts, ...trucks, ...people],
+  entities: [hallEntity, ...machines, ...buildings, crane1, crane2, ...agvs, ...forklifts, ...trucks, ...people],
   vars: { 'coil.feed': 0.8, 'coil.truck': 0, 'coil.stock': 1, 'die.order': 0, 'die.roll': 0, 'die.rolled': 0 },
   shots, storyboards, autoDirector, hooks,
   twin: SCENE_DEVICES,

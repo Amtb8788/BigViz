@@ -162,6 +162,7 @@ export class Stage {
       this.sun.shadow.map = null
     }
     // MSAA only matters for the scene render; the other ping-pong buffer stays single-sample
+    if (this.composer.renderTarget1.samples !== q.samples) this.composer.renderTarget1.dispose() // framebuffers are made for one count
     this.composer.renderTarget1.samples = q.samples
     this.composer.renderTarget2.samples = 0
     this.composer.setPixelRatio(dpr)
@@ -287,6 +288,29 @@ export class Stage {
   }
 
   /**
+   * Compile the materials of `object` without drawing it and without holding up the frame.
+   * compile() only looks at the renderer's own clip planes, so `clipped` materials borrow one.
+   * Pictures drawn into a texture (post chain, reflections) use programs of their own.
+   */
+  precompile(object, { clipped = false } = {}) {
+    const R = this.renderer
+    const { clippingPlanes } = R
+    const target = R.getRenderTarget()
+    R.clippingPlanes = clipped ? [new THREE.Plane()] : []
+    try {
+      // a target of its own: touching the composer's would fix their sample count too early
+      this.offscreen ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+      for (const t of this.q.post ? [this.offscreen] : [null, this.offscreen]) {
+        R.setRenderTarget(t)
+        R.compile(object, this.camera, this.scene)
+      }
+    } finally {
+      R.setRenderTarget(target)
+      R.clippingPlanes = clippingPlanes
+    }
+  }
+
+  /**
    * Draw a second view into a 2D canvas (live picture card). Uses the lower left corner of the
    * main canvas, so call it before render(): the main picture then covers it. Shadows are the
    * ones of the last main frame.
@@ -329,6 +353,7 @@ export class Stage {
     this.envTarget.dispose()
     for (const p of this.composer.passes) p.dispose?.()
     this.sceneDepth.dispose()
+    this.offscreen?.dispose()
     this.composer.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()

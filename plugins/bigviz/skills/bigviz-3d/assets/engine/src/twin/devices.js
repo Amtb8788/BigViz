@@ -129,6 +129,8 @@ export function makeDevice(spec, types = DEVICE_TYPES) {
     tags: spec.tags || [],
     meta: spec.meta || {},
     topic: spec.topic || null,
+    /** demo device of an opened floor: comes and goes with it, not part of the site's totals */
+    local: !!spec.local,
     visual: { prop: first?.key, ...(spec.visual || {}) },
     props
   }
@@ -158,8 +160,9 @@ export class DeviceRegistry {
     return this.map.delete(id)
   }
 
+  /** devices of the site (without the ones that only exist while a floor is open) */
   all() {
-    return [...this.map.values()]
+    return [...this.map.values()].filter((d) => !d.local)
   }
 
   byType(type) {
@@ -169,7 +172,7 @@ export class DeviceRegistry {
   /** devices attached to a node id (optionally including descendants via `ids`) */
   on(ids) {
     const set = new Set([].concat(ids))
-    return this.all().filter((d) => set.has(d.attachTo))
+    return [...this.map.values()].filter((d) => set.has(d.attachTo))
   }
 
   usedTypes() {

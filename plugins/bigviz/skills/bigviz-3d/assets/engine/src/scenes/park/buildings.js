@@ -15,6 +15,9 @@ import { Quads, boxes, cyls, M, signMaterial, plane } from './kit.js'
 import { curtainTile, ribbonTile, punchedTile } from '../../render/facades.js'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
+/** height of the ground floor above the paving */
+const FLOOR_Y = 0.16
+
 /** apartment window materials: the scene dims them by hour (homes go dark after midnight) */
 export const homeMats = new Set()
 const snap = (v, bay) => Math.max(bay * 2, Math.round(v / bay) * bay)
@@ -137,7 +140,7 @@ export function parkTower({ w = 24, d = 26, floors = 20, tint = 'blue', seed = 1
   alu.push([0, 4.15, D / 2 + 1.2, door * 2 + 2.4, 0.3, 4.4])
   g.add(boxes([[0, 3.98, D / 2 + 1.2, door * 2 + 1.6, 0.04, 3.6]], M.lamp('#fff0d6', 1.1), { cast: false }))
   glows.push({ pos: V(0, 3.7, D / 2 + 1.2), group: 'street', color: '#ffd9a8', size: 2.2, pool: 5 })
-  return finishTower(g, { solid, alu, dark, glows, W, D, H, GF, rng, crown, topF, Hs, Wt, Dt, sign, mast, outline, lobby })
+  return finishTower(g, { solid, alu, dark, glows, W, D, H, GF, fh, floors, rng, crown, topF, Hs, Wt, Dt, sign, mast, outline, lobby })
 }
 function finishTower(g, o) {
   const { solid, alu, dark, glows, W, D, H, rng, crown, topF, Hs, Wt, Dt, sign, mast, outline } = o
@@ -185,7 +188,9 @@ function finishTower(g, o) {
   const lobbyNode = new THREE.Object3D()
   lobbyNode.position.set(0, 0, D / 2 - 4)
   g.add(top, lobbyNode)
-  return { object: g, rig: { W, D, H, roof: top, lobby: lobbyNode } }
+  // the entrance hall stays as it is when the floors above are lifted off
+  const levels = { n: o.floors, ground: o.GF, fh: o.fh, y: FLOOR_Y, podium: true, setback: topF ? { from: o.floors - topF, W: Wt, D: Dt } : null }
+  return { object: g, rig: { W, D, H, roof: top, lobby: lobbyNode, levels } }
 }
 
 /** R&D block: ribbon windows, vertical terracotta fins, PV array on the roof */
@@ -213,7 +218,7 @@ export function parkLab({ w = 36, d = 16, floors = 5, seed = 2 } = {}) {
   g.add(boxes(pv, M.pv()), plane(2.8, 3.1, M.clearGlass(), { y: 1.7, z: D / 2 + 0.02 }), boxes([[0, 3.72, D / 2 + 1.8, 5.2, 0.04, 2.8]], M.lamp('#fff0d6', 1), { cast: false }))
   bake(g)
   g.userData.glows = [{ pos: V(0, 3.4, D / 2 + 1.8), group: 'street', color: '#ffd9a8', size: 2, pool: 4.5 }]
-  return { object: g, rig: { W, D, H } }
+  return { object: g, rig: { W, D, H, levels: { n: floors, ground: F.fh, fh: F.fh, y: FLOOR_Y } } }
 }
 /** Canteen: two-storey glass pavilion, timber louvres on the upper floor, deep roof, tables */
 export function parkCanteen({ w = 32, d = 22, seed = 4 } = {}) {
@@ -266,7 +271,7 @@ export function parkCanteen({ w = 32, d = 22, seed = 4 } = {}) {
   const glows = []
   for (let x = -hw + 5; x < hw - 3; x += 8) glows.push({ pos: V(x, FH - 1, 0), group: 'street', color: '#ffcf8f', size: 2.6, pool: 0 })
   g.userData.glows = glows
-  return { object: g, rig: { W, D, H } }
+  return { object: g, rig: { W, D, H, levels: { n: 2, ground: FH, fh: FH, y: FLOOR_Y } } }
 }
 
 /** Talent apartments: punched windows, south balconies with glass rails, AC units on the sides */
@@ -314,5 +319,5 @@ export function parkApartment({ w = 40, d = 13, floors = 18, seed = 5, wall = '#
   g.add(boxes([[0, 3.6, hd + 1.6, 5, 0.25, 3.2]], M.aluDark()), plane(2.6, 2.8, M.lamp('#f6e2bf', 0.7), { y: 1.55, z: hd + 0.05 }))
   bake(g)
   g.userData.glows = [{ pos: V(0, 3.2, hd + 1.6), group: 'street', color: '#ffd9a8', size: 1.8, pool: 3.5 }]
-  return { object: g, rig: { W, D, H } }
+  return { object: g, rig: { W, D, H, levels: { n: floors + 1, ground: GF, fh: Ff.fh, y: FLOOR_Y } } }
 }

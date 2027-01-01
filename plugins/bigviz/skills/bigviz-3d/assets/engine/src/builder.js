@@ -330,6 +330,7 @@ export class SceneBuilder {
       object3d: o,
       rig: made.rig || {},
       tags: spec.tags || [],
+      indoor: spec.indoor || null,
       info: spec.info === false ? null : spec.info || { role: spec.name || spec.prefab },
       life: spec.life ? { ...spec.life } : null,
       drive: spec.drive || null,

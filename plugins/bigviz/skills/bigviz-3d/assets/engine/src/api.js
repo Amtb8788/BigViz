@@ -17,9 +17,16 @@ function twinApi(E) {
     trigger: (id, prop, level) => T.adapter?.trigger?.(id, prop, level) ?? false,
     select: (ref) => { E.picker.select(null); T.select(ref); return !!T.selected },
     flyTo: (ref) => T.flyTo(ref),
-    enter: (floor) => T.interior.enter(floor == null ? undefined : floor - 1),
+    /** buildings that can be entered: [{ id, name, floors }] */
+    buildings: () => T.interior.buildings(),
+    /** open a floor (1-based, default the highest); `building` = id, default the one opened last */
+    enter: (floor, building) => T.interior.enter(floor == null ? undefined : floor - 1, { building }),
+    /** lift the floors of a finished building apart */
+    stack: (building) => T.interior.stack(building),
     exit: () => T.interior.exit(),
-    floor: () => (T.interior.active ? T.interior.floor + 1 : 0),
+    /** what is open: { building, mode: 'stack' | 'floor', floor } or null */
+    inside: () => (T.interior.active ? { building: T.interior.view.id, mode: T.interior.mode, floor: T.interior.mode === 'floor' ? T.interior.floor + 1 : 0 } : null),
+    floor: () => (T.interior.active && T.interior.mode === 'floor' ? T.interior.floor + 1 : 0),
     markers: (on) => { if (on != null) T.markers.enabled = !!on; return T.markers.enabled },
     /** true = show every marker (no declutter / occlusion fade); no arg = query */
     markersAll: (on) => { if (on != null) T.markers.showAll = !!on; return T.markers.showAll },

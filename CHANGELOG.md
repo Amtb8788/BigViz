@@ -18,6 +18,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   live picture from a second camera, a detail card and round bottom navigation. It scales from
   phones to video walls. `mount({ header: false })` / `?header=0` leaves out the title bar for
   pages that have their own; `view.header()` and `view.topic()` control it.
+- Buildings can be entered: click a building to lift its floors apart, a floor to cut it open, a
+  room to fly there, `Esc` to go back. Every floor of the 12 park buildings and the 3 factory
+  buildings has rooms, furniture, people and devices that fit its use. New pack option `indoor`,
+  API `twin.buildings()`, `twin.stack()`, `twin.enter(floor, building)`, `twin.inside()`.
 - Pack options `live`, `paveY`, `solid`, prefabs `robotDog` and `grove`, step `escort`.
 
 ### Changed

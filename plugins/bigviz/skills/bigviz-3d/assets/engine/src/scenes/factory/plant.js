@@ -51,7 +51,6 @@ export const machines = [
   { id: 'andon-press', prefab: 'andon', name: '冲压看板', x: 10, z: -15.6, params: { y: 6.4 }, info: false },
   { id: 'andon-a', prefab: 'andon', name: '焊装 A 看板', x: -46, z: -1.2, params: { y: 6.2 }, info: false },
   { id: 'andon-b', prefab: 'andon', name: '焊装 B 看板', x: -34, z: 1.2, params: { y: 6.2 }, info: false },
-  { id: 'office', prefab: 'officeBlock', name: '生产指挥中心', x: -77, y: FLOOR, z: 28.5, info: { role: '生产指挥中心', ring: 11 } },
   { id: 'ct-1', prefab: 'coolingTower', name: '冷却塔 1#', x: -84, z: 70, info: { role: '循环冷却水', ring: 5 } },
   { id: 'ct-2', prefab: 'coolingTower', name: '冷却塔 2#', x: -76, z: 70, info: { role: '循环冷却水', ring: 5 } },
   { id: 'gate-south', prefab: 'gatehouse', name: '南大门', x: 8, z: 72, ry: PI, params: { label: '2# 物流门' }, info: { role: '门卫室', ring: 5 } },
@@ -83,8 +82,6 @@ export const props = [
   { type: 'agvCharger', y: FLOOR, at: CHARGERS.map(([x, z]) => [x, z + 1.5, 0]) },
   { type: 'container', at: [[-88, 58, 0], [-34, 76, 0]], params: { color: '#2f66b3' } },
   // yard
-  { type: 'shed', x: -56, z: 68, solid: true, params: { w: 30, d: 13, h: 7.5, label: '动力站 UTILITY', louvres: true, doors: [{ x: -6, w: 4, h: 4.4 }, { x: 6, w: 4, h: 4.4 }] } },
-  { type: 'shed', x: -40, z: -66, solid: true, params: { w: 56, d: 18, h: 9, label: '原材料库 WAREHOUSE', doors: [{ x: -18, w: 5, h: 5 }, { x: 0, w: 5, h: 5 }, { x: 18, w: 5, h: 5 }] } },
   { type: 'transformer', at: [[-30, 66, 0], [-25, 66, 0]] },
   { type: 'pipeRack', x: -66, z: 48, params: { L: 24 } }
 ]

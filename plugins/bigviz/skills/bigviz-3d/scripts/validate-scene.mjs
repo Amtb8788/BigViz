@@ -35,7 +35,7 @@ function fail(msg) {
 if (!fs.existsSync(path.join(scenesDir, 'index.js'))) fail(`no scene registry at ${path.join(scenesDir, 'index.js')}`)
 
 // engine registries (live objects: packs may add to them on import)
-const [steps, prefabs, props, devices, interior, roadsMod, trafficMod, weather, people, bindings] = await Promise.all([
+const [steps, prefabs, props, devices, interior, roadsMod, trafficMod, weather, people, bindings, levels] = await Promise.all([
   import(url('systems/steps.js')),
   import(url('prefabs/index.js')),
   import(url('prefabs/props.js')),
@@ -45,12 +45,13 @@ const [steps, prefabs, props, devices, interior, roadsMod, trafficMod, weather, 
   import(url('systems/traffic.js')),
   import(url('systems/weather.js')),
   import(url('systems/animate-people.js')),
-  import(url('twin/bindings.js'))
+  import(url('twin/bindings.js')),
+  import(url('indoor/levels.js'))
 ]).catch((e) => fail(`could not import engine modules from ${srcDir}: ${e.message}`))
 await import(url('systems/traffic-steps.js'))
 const env = {
   STEPS: steps.STEPS, PREFABS: prefabs.PREFABS, PROPS: props.PROPS, makePrefab: prefabs.makePrefab,
-  DEVICE_TYPES: devices.DEVICE_TYPES, planFloor: interior.planFloor, RoadGraph: roadsMod.RoadGraph,
+  DEVICE_TYPES: devices.DEVICE_TYPES, planFloor: interior.planFloor, levelsOf: levels.levelsOf, RoadGraph: roadsMod.RoadGraph,
   TrafficSystem: trafficMod.TrafficSystem, WEATHERS: weather.WEATHERS, POSE_NAMES: people.POSE_NAMES, LEVELS: bindings.LEVELS
 }
 /** -> [{ id, load: () => scene }] */

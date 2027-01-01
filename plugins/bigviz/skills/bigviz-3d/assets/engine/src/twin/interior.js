@@ -1,6 +1,6 @@
-// Building interior: per-floor room plan (pure), simple interior geometry (room floors,
-// partitions with door gaps, desks) and the "enter building" controller: floor isolation,
-// facade cutaway toward the camera, faded netting, camera fly-in, exit to the saved view.
+// Floors of the building under construction: room plan (pure), simple interior geometry (room
+// floors, partitions with door gaps, desks) and the camera that frames a floor plate.
+// Finished buildings are furnished by src/indoor/; twin/indoors.js drives both.
 
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -44,10 +44,11 @@ export function planFloor({ W, D, core = { x: 0, z: 0, w: 4.2, d: 5 }, bayX = 6,
 /**
  * Camera that frames a box (floor plate) from azimuth `az` / elevation `el` (radians):
  * the distance is the smallest that keeps every corner inside `fracX` x `fracY` of the
- * frame (UI panels cover the sides) with `margin`. Pure numbers in, arrays out.
+ * frame (UI panels cover the sides) with `margin`; `lift` = part of H the camera looks at.
+ * Pure numbers in, arrays out.
  * @returns {{ pos: number[], look: number[], dist: number }}
  */
-export function framePlate({ cx, cy, cz, W, D, H = 2.4, az, el = 0.8, fov = 40, aspect = 16 / 9, fracX = 1, fracY = 1, margin = 1.08 }) {
+export function framePlate({ cx, cy, cz, W, D, H = 2.4, az, el = 0.8, fov = 40, aspect = 16 / 9, fracX = 1, fracY = 1, margin = 1.08, lift = 0.3 }) {
   const o = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]
   const f = [-o[0], -o[1], -o[2]]
   const rl = Math.hypot(f[2], f[0]) || 1
@@ -55,7 +56,7 @@ export function framePlate({ cx, cy, cz, W, D, H = 2.4, az, el = 0.8, fov = 40, 
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
   const tv = Math.tan((fov * Math.PI) / 360) * fracY / margin
   const th = Math.tan((fov * Math.PI) / 360) * aspect * fracX / margin
-  const look = [cx, cy + H * 0.3, cz]
+  const look = [cx, cy + H * lift, cz]
   let dist = 1
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, H]) {
     const p = [cx + (sx * W) / 2 - look[0], cy + y - look[1], cz + (sz * D) / 2 - look[2]]
@@ -150,166 +151,4 @@ export function buildFloorInterior(plan, idOf) {
   merged(kit, M.kit, 'kit')
   g.visible = false
   return { group: g, rooms }
-}
-const _c = new THREE.Vector3()
-/** section-cut height (m above the isolated floor) for columns and the core in interior view */
-export const CUT_H = 1.1
-
-/**
- * "Enter building": runs after ProgressSystem each frame (rig.setState restores the normal
- * look every frame, so isolation is a per-frame override with nothing to undo on exit).
- */
-export class InteriorController {
-  constructor(twin) {
-    this.twin = twin
-    this.E = twin.E
-    this.active = false
-    this.floor = 0
-    this.netFade = 0.12
-    this.listeners = new Set()
-    // any non-twin shot (dock, director, overlay focus) leaves the interior
-    this.E.camera.onChange((cam) => {
-      if (this.active && cam.mode !== 'free' && !cam.shot?.twin) this.exit({ fly: false })
-    })
-  }
-
-  get rig() {
-    return this.E.building?.rig || null
-  }
-
-  /** floors whose structure is standing (0-based index of the highest enterable floor) */
-  builtFloors() {
-    const r = this.rig
-    if (!r) return 0
-    return Math.min(r.N, Math.floor(this.E.progress.state.floors || 0))
-  }
-
-  onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn) }
-  _emit() { this.listeners.forEach((f) => f(this)) }
-
-  /** @param {number} [floor] 0-based; default = highest completed floor */
-  enter(floor, { fly = true, focus = null, dist } = {}) {
-    const r = this.rig
-    const n = this.builtFloors()
-    if (!r || n < 1) return false
-    const f = Math.max(0, Math.min(n - 1, floor ?? n - 1))
-    const C = this.E.camera
-    if (!this.active) {
-      this.saved = { pos: C.camera.position.clone(), look: C.controls.target.clone(), fov: C.camera.fov, colliders: C.colliders, minDist: C.controls.minDistance }
-      C.colliders = []
-      C.controls.minDistance = 4
-    }
-    this.active = true
-    this.floor = f
-    if (fly) this._fly(focus, dist)
-    this._emit()
-    return true
-  }
-
-  exit({ fly = true } = {}) {
-    if (!this.active) return
-    this.active = false
-    const C = this.E.camera
-    const s = this.saved
-    if (s) {
-      C.colliders = s.colliders
-      C.controls.minDistance = s.minDist
-      if (fly) {
-        C.play({ id: 'twin.exit', name: '返回室外', twin: true, type: 'static', pos: s.pos.toArray(), look: s.look.toArray(), fov: s.fov }, { blend: 1.2 })
-        C._afterBlend = true
-      }
-    }
-    const r = this.rig
-    if (r) r.net.material.opacity = this._netOpacity ?? r.net.material.opacity
-    for (const it of this.twin.model.interiors) if (it) it.group.visible = false
-    this._emit()
-  }
-
-  step(d) {
-    if (!this.active) return this.enter(d > 0 ? this.builtFloors() - 1 : 0)
-    return this.enter(this.floor + d)
-  }
-
-  /**
-   * Dollhouse view: elevated 3/4 shot that fits the whole floor plate (from the diagonal
-   * nearest the current view); with `focus`, a closer look at that point instead.
-   */
-  _fly(focus, dist) {
-    const C = this.E.camera
-    const b = this.E.building
-    const r = this.rig
-    const y0 = b.y + this.floor * r.FH
-    const dir = C.camera.position.clone().sub(C.controls.target).setY(0)
-    if (dir.lengthSq() < 1e-3) dir.set(0.6, 0, 1)
-    dir.normalize()
-    const fov = 40
-    let pos
-    let look
-    if (focus) {
-      look = focus.clone()
-      const d = dist ?? 17
-      pos = look.clone().addScaledVector(dir, d).add(new THREE.Vector3(0, d * 0.75, 0))
-    } else {
-      // snap to the nearest diagonal so two facades are cut and the plate reads as a plan
-      const az = Math.round((Math.atan2(dir.x, dir.z) - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4
-      const { w, h } = this.E.stage.size
-      const ui = !this.E.host.classList.contains('immersive')
-      const fr = framePlate({ cx: b.x, cy: y0, cz: b.z, W: r.W, D: r.D, az, el: 0.82, fov, aspect: w / h || 16 / 9, fracX: ui ? 0.6 : 0.95, fracY: ui ? 0.8 : 0.95 })
-      pos = new THREE.Vector3(...fr.pos)
-      look = new THREE.Vector3(...fr.look)
-    }
-    C.play({ id: 'twin.interior', name: `楼内 ${this.floor + 1}F`, twin: true, type: 'static', pos: pos.toArray(), look: look.toArray(), fov }, { blend: 1.3 })
-    C._afterBlend = true
-  }
-  /** per-frame isolation override (after rig.setState, before render) */
-  update() {
-    if (!this.active) return
-    const r = this.rig
-    const b = this.E.building
-    if (!r) return
-    const n = this.builtFloors()
-    if (n < 1) return this.exit()
-    if (this.floor > n - 1) { this.floor = n - 1; this._emit() }
-    const f = this.floor
-    // camera direction in building-local xz -> facade sides facing the camera are cut away
-    r.root.updateWorldMatrix(true, false)
-    _c.copy(this.E.camera.camera.position)
-    r.root.worldToLocal(_c)
-    r.floors.forEach((F, i) => {
-      const it = this.twin.model.interiors[i]
-      if (i > f) { F.g.visible = false; if (it) it.group.visible = false; return }
-      if (it) it.group.visible = i === f
-      if (i !== f) return
-      F.slab.visible = false
-      F.wet.visible = false
-      F.forms.visible = false
-      F.rebar.visible = false
-      F.rail.visible = false
-      F.interior.visible = false
-      // section cut: columns become stubs (one merged mesh, so all of them, not per side)
-      F.cols.scale.y = Math.min(F.cols.scale.y, CUT_H / (r.FH - 0.3))
-      r.sides.forEach((s, si) => {
-        const facing = Math.sin(s.ry) * (_c.x - s.x) + Math.cos(s.ry) * (_c.z - s.z) > 0
-        if (facing) { F.facade[si].visible = false; F.glass[si].visible = false }
-      })
-    })
-    // core cut at the same section height as the columns (lift lobby stays readable),
-    // scaffold, netting, roof, deck clipped to the isolated floor
-    const top = (f + 1) * r.FH
-    r.core.scale.y = Math.min(r.core.scale.y, (f * r.FH + CUT_H) / (r.N * r.FH + 1.5))
-    const sc = Math.min(r.scaffold.count / r.perFloor, f + 1)
-    r.scaffold.count = sc * r.perFloor
-    r.net.count = sc * r.frames.length
-    if (this._netOpacity == null) this._netOpacity = r.net.material.opacity
-    r.net.material.opacity = this.netFade
-    r.roof.visible = false
-    r.lobby.visible = r.lobby.visible && f === 0
-    r.deck.visible = r.deck.visible && r.deckY <= top + 0.5
-    // people / machines standing above the isolated floor (deck crew) are hidden
-    const cut = b.y + top + 0.5
-    for (const e of this.E.world.all()) {
-      if (!e.life || !e.agent || !e.object3d.visible) continue
-      if ((e.agent.onDeck || e.agent.attach) && e.object3d.position.y > cut) e.object3d.visible = false
-    }
-  }
 }

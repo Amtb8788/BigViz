@@ -2,6 +2,8 @@
 // scene.json). Pure: everything engine-specific comes in through `env` (registries loaded
 // by validate-scene.mjs). Returns { errors, warnings, info, stats }.
 
+import { indoorNodes } from './indoor-checks.mjs'
+
 const SHOT_TYPES = ['static', 'orbit', 'follow', 'dolly', 'crane', 'ride', 'top', 'street', 'walk']
 const STYLES = ['realistic', 'diorama']
 const CONTROL = ['repeat', 'choose', 'steps', 'label']
@@ -432,7 +434,10 @@ function twin(ctx) {
   if (!T) return
   const types = { ...env.DEVICE_TYPES, ...(T.types || {}) }
   const nodes = new Set(['site', ...ctx.ids])
-  for (const e of s.entities || []) if (e?.prefab === 'building') buildingNodes(ctx, e, nodes)
+  for (const e of s.entities || []) {
+    if (e?.prefab === 'building') buildingNodes(ctx, e, nodes)
+    else if (e?.indoor) indoorNodes(ctx, e, rigOf(ctx, e), nodes)
+  }
   const zones = new Set()
   ;(T.zones || []).forEach((z, i) => {
     if (!z?.id) return err(`twin.zones[${i}]`, 'zone needs an id')
@@ -452,6 +457,7 @@ function twin(ctx) {
     if (!rig) return null
     const part = ref.slice(host.id.length + 1)
     if (rig[part]?.isObject3D && rig[part] !== rig.root) return true
+    if (host.indoor && /^F\d/.test(part)) return `"${host.id}" has no floor or room "${part}" (floors F1..F${rig.levels?.n ?? '?'}, rooms F<n>.<key> from src/indoor/plan.js)`
     return `"${host.id}" (${host.prefab}) has no rig part "${part}" (has: ${Object.keys(rig).filter((k) => rig[k]?.isObject3D && k !== 'root').join(', ') || 'none'})`
   }
   const ids = new Set()

@@ -3,7 +3,7 @@
 // window band and blue fascia, roof sheets with skylight strips, doors (coil door, dock
 // doors with shelters, personnel doors), epoxy floor + lane markings, high-bay lamps,
 // two-storey office with the control room. Walls (rig.walls.n/s/e/w) and the roof
-// (rig.roof) are separate nodes so the scene can cut them away; the frame always stays.
+// (rig.roof) are separate nodes so the scene can cut them away; the frame stays.
 
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -97,8 +97,8 @@ function rafter(g, x, z0, y0, z1, y1, d = 0.7, b = 0.25, m = STEEL()) {
   r.add(box(b, 0.022, L, m, { y: -d + 0.011 }))
   g.add(r)
 }
-/** structure that always stays: columns, rafters, runway, girts, bracing (purlins go to `top`) */
-function frame(g, top) {
+/** columns, rafters, runway, girts, bracing; purlins go to `top`, the rafters above the office to `nook` */
+function frame(g, top, nook) {
   const { x0, x1, z0, z1, eave, spans, bay } = HALL
   const m = STEEL()
   for (let x = x0; x <= x1 + 0.01; x += bay) {
@@ -112,10 +112,11 @@ function frame(g, top) {
       const a = spans[i]
       const b = spans[i + 1]
       const c = (a + b) / 2
-      rafter(g, x, a, eave - 0.06, c, HALL.ridge - 0.06, 0.8, 0.25, m)
-      rafter(g, x, c, HALL.ridge - 0.06, b, eave - 0.06, 0.8, 0.25, m)
+      const to = a > 0 && x < -62 ? nook : g
+      rafter(to, x, a, eave - 0.06, c, HALL.ridge - 0.06, 0.8, 0.25, m)
+      rafter(to, x, c, HALL.ridge - 0.06, b, eave - 0.06, 0.8, 0.25, m)
       // haunch plates at the knees
-      for (const z of [a + 0.9, b - 0.9]) g.add(box(0.02, 0.6, 1.4, m, { x, y: eave - 1.1, z }))
+      for (const z of [a + 0.9, b - 0.9]) to.add(box(0.02, 0.6, 1.4, m, { x, y: eave - 1.1, z }))
     }
   }
   // gable wind columns + end rafters (on the wall line)
@@ -353,7 +354,7 @@ function lamps(g) {
 }
 /**
  * The hall. marks = floor markings (see floor()).
- * rig: { walls: { n, s, e, w }, roof, skyMat, glowMat, lampPts }
+ * rig: { walls: { n, s, e, w }, nook, roof, skyMat, glowMat, lampPts }
  */
 export function hall({ marks = {} } = {}) {
   const H = HALL
@@ -361,7 +362,9 @@ export function hall({ marks = {} } = {}) {
   const g = new THREE.Group()
   root.add(g)
   const top = new THREE.Group() // purlins: leave with the roof sheets
-  frame(g, top)
+  const nook = dynamic(new THREE.Group())
+  root.add(nook)
+  frame(g, top, nook)
   const lampPts = lamps(g)
   root.add(floor(marks))
   // window inner glow: daylight by day, lamp light at night (driven by the scene hooks)
@@ -399,12 +402,12 @@ export function hall({ marks = {} } = {}) {
   dynamic(r.g)
   root.add(r.g)
   bakeTree(root, { colors: true })
-  return { object: root, rig: { walls, roof: r.g, skyMat: r.skyMat, winGlow, lampPts } }
+  return { object: root, rig: { walls, nook, roof: r.g, skyMat: r.skyMat, winGlow, lampPts } }
 }
 /**
  * Two-storey office block (ground: offices, upper: control room with glass to the north
  * and east, video wall on the south wall). Local origin = block centre, 20 x 12 m.
- * rig: { wall (screen), glass }
+ * rig: { W, D, screen, levels }
  */
 export function officeBlock() {
   const W = 20
@@ -469,7 +472,7 @@ export function officeBlock() {
   for (const s of [0.15, 1.25]) g.add(rod(V(W / 2 + s, 1.1, 5.6), V(W / 2 + s, y0 + 1.1, -0.2), 0.03, st))
   g.add(box(1.4, 0.08, 1.6, mat('steel'), { x: W / 2 + 0.7, y: y0 - 0.04, z: -1.2 }))
   bakeTree(g, { colors: true })
-  return { object: g, rig: { screen: vw } }
+  return { object: g, rig: { W, D, screen: vw, levels: { n: 2, ground: y0, fh: h, y: 0.06 } } }
 }
 
 /** hanging two-sided andon board (canvas screen); rig.screen.draw(fn) */

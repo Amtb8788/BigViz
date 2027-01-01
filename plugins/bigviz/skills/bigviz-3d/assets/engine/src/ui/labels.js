@@ -33,6 +33,8 @@ export class Labels {
     this.caption.hidden = true
     this.bubblePool = new Pool(this.layer, () => h('div.bubble'))
     this.tagPool = new Pool(this.layer, () => h('div.tag'))
+    // floors of a stack and rooms of a floor: buttons, the scene behind them stays draggable
+    this.placePool = new Pool(this.layer, () => { const el = h('button.pl', { tabindex: '-1', onclick: () => engine.twin.enterPlace(el.dataset.id) }); return el })
     root.append(this.layer, this.caption)
     engine.bus.on('frame', () => this._frame())
   }
@@ -41,7 +43,31 @@ export class Labels {
     const off = this.E.host.classList.contains('immersive')
     this.bubblePool.hide(off || !this.bubbles ? 0 : this._bubbles())
     this.tagPool.hide(off || !this.E.twin ? 0 : this._tags())
+    this.placePool.hide(off || !this.E.twin?.interior.active ? 0 : this._places())
     this._caption()
+  }
+
+  /** names on the open building: floors beside a stack, rooms above their floor */
+  _places() {
+    const I = this.E.twin.interior
+    if (!I.view.finished) return 0
+    const hot = `${I.view.id}.F${I.hot + 1}`
+    let n = 0
+    for (const p of I.view.places(I.mode, I.floor)) {
+      const at = this.E.project(v.copy(p.pos))
+      // the numbers of the title bar are up there
+      if (!at.visible || at.y < this.E.stage.size.h * 0.13) continue
+      const el = this.placePool.get(n++)
+      if (el.dataset.id !== p.id) {
+        el.dataset.id = p.id
+        el.textContent = p.text
+        el.classList.toggle('is-floor', I.mode === 'stack')
+      }
+      el.classList.toggle('is-hot', p.id === hot)
+      el.style.transform = I.mode === 'stack' ? `translate(max(${at.x}px - 108%, var(--lv-end)), ${at.y}px) translateY(-50%)` : `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
+      el.hidden = false
+    }
+    return n
   }
 
   _bubbles() {

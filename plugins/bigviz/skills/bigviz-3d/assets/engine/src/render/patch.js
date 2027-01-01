@@ -24,3 +24,13 @@ export function patchShader(m, key, fn) {
   m.needsUpdate = true
   return m
 }
+
+/** Material.clone() drops shader patches; this copy keeps them (and shares their uniforms) */
+export function cloneMaterial(m) {
+  const c = m.clone()
+  if (Object.hasOwn(m, 'onBeforeCompile')) {
+    c.onBeforeCompile = m.onBeforeCompile
+    if (Object.hasOwn(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey
+  }
+  return c
+}

@@ -11,6 +11,7 @@ import { Detail } from './detail.js'
 import { Nav } from './nav.js'
 import { Settings } from './settings.js'
 import { Labels } from './labels.js'
+import { Levels } from './levels.js'
 import { Help, bindKeys } from './keys.js'
 
 /** topic -> card ids of the left and right column */
@@ -32,6 +33,7 @@ export class HUD {
     this.header = new Header(engine, root, this)
     this._columns()
     this.nav = new Nav(engine, root, this)
+    if (engine.twin?.interior.views.size) this.levels = new Levels(engine, root)
     this.settings = new Settings(engine, this)
     this.pops.bind(this.header.setBtn, this.settings.el, () => this.settings.sync())
     root.append(this.settings.el, h('div.letterbox', { 'aria-hidden': 'true' }, h('i'), h('i')))
@@ -117,11 +119,13 @@ export class HUD {
   toggleInterior() {
     const T = this.E.twin
     const I = T.interior
-    if (I.active) return I.exit()
-    // go to the floor of whatever is selected, otherwise to the highest finished one
+    if (I.active) return T.leave()
+    // go to whatever is selected, otherwise to the main building
     const node = T.selected?.node || (T.selected?.device && T.hostOf(T.selected.device))
-    const floor = node ? T.model.floorOf(node).floor : null
-    I.enter(floor?.floor)
+    const { building, floor } = node ? T.model.floorOf(node) : {}
+    if (floor || building?.view) return T.open((floor || building).id)
+    if (I.view.finished) T.open(I.view.id)
+    else I.enter()
   }
 
   toggleAuto() {

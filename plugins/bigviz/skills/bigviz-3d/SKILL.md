@@ -1,6 +1,6 @@
 ---
 name: bigviz-3d
-description: "Build data-driven, time-driven living 3D worlds with a three.js engine: construction sites, factories, parks and city streets with agents (workers, machines, vehicles), road networks and traffic signals, progress over days, weather, camera shots and storyboards, verified in a real browser with screenshots and recordings. Evolving into a digital-twin platform: realistic render tier with glTF assets, IoT devices bound to any component, alarms, building interiors, business-system integration and BigViz dashboard embedding. Use when the user wants a 3D construction-site / smart-site / smart-factory / smart-park / city-street scene, a living diorama, a digital twin, a 3D hero for a dashboard, or says 数字孪生, 智慧工地, 智慧工厂, 智慧园区, 三维工地, 3D 场景, 施工模拟, 红绿灯路口, 设备上图, IoT 绑定, 进入楼内, 沙盘."
+description: "Build data-driven, time-driven living 3D worlds with a three.js engine: construction sites, factories, parks and city streets with agents (workers, machines, vehicles), road networks and traffic signals, progress over days, weather, camera shots and storyboards, verified in a real browser with screenshots and recordings. Evolving into a digital-twin platform: realistic render tier with glTF assets, IoT devices bound to any component, alarms, building interiors, business-system integration and BigViz dashboard embedding. Use when the user wants a 3D construction-site / smart-site / smart-factory / smart-park / city-street scene, a living diorama, a digital twin, a 3D hero for a dashboard, or says 数字孪生, 智慧工地, 智慧工厂, 智慧园区, 三维工地, 3D 场景, 施工模拟, 红绿灯路口, 设备上图, IoT 绑定, 进入楼内, 楼层分层, 沙盘."
 ---
 
 # BigViz 3D
@@ -45,6 +45,7 @@ Fixing `quality` disables auto quality.
 | `src/render/` | `stage.js` (QUALITY tiers, composer, bloom), materials, textures, desk, tilt-shift |
 | `src/scenes/` | `index.js` registry (`?scene=<id>`). Finished: `construction/`, `park/`, `factory/`. Still the skeleton: `street/`, `tunnel/`, `bridge/`. `_template/` is not registered |
 | `public/library/` | scanned surfaces, sky photos, people, robot dog (realistic style only); licences in `SOURCES.md`, converters in `tools/library/` |
+| `src/indoor/` | Inside finished buildings: floor plans (`uses.js`, `plan.js`), furniture, facades, people, demo devices; `view.js` lifts the floors apart or cuts one open |
 | `src/ui/` | Dashboard: `hud.js` (layout per topic), `header.js`, `cards.js` + `charts.js` (side columns), `live.js` (second camera), `detail.js`, `nav.js` (bottom navigation), `settings.js`, `keys.js` |
 
 Parallel work may add: a realistic render tier + glTF asset registry with procedural fallback,
@@ -78,6 +79,23 @@ interior floors). Read those modules before authoring against them; do not assum
 
 For realistic / twin scenes follow `references/architecture.md`: JSON-first scene DSL, every
 entity with `asset.ref` + `asset.fallback` (a PREFABS name), `twin.props` and anchors for IoT.
+
+## Buildings that can be entered
+
+A click on a finished building lifts its floors apart, a click on a floor cuts it open, a click on
+a room flies there; `Esc` goes one level back. To make an entity enterable give it both:
+
+- prefab: `rig.W, rig.D, rig.levels = { n, ground, fh, y?, podium?, setback?: { from, W, D } }`
+  (`podium: true` = the model already has a real open lobby);
+- pack: `indoor: { layout: 'tower' | 'bar' | 'hall', uses, titles?, look?, crew?, azimuth? }`.
+  `uses` = list per floor or `(i, n) => use`; every layout has names of its own, see
+  `src/indoor/uses.js`. Smallest plate: tower about 16 x 14 m, bar about 13 x 9 m. `look.style`:
+  `curtain | ribbon | punched | clad | pavilion`. `crew: 'worker'` puts on hard hats.
+  `azimuth` (radians) fixes the viewing side when only one is free.
+
+Node ids for `attachTo`: `<entity>`, `<entity>.F3`, `<entity>.F3.<room>` (keys from `planLevel`).
+Examples: `scenes/park/floors.js`, `scenes/factory/floors.js`. API: `__diorama.twin.buildings()
+stack(id) enter(floor, id) inside() exit()`.
 
 ## Realistic style and embedding
 

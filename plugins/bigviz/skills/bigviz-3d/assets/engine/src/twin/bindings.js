@@ -106,6 +106,18 @@ export class TwinStore {
     for (const d of registry.all()) this._st(d.id)
   }
 
+  /** devices that come and go while the scene runs */
+  track(id) { this._st(id) }
+  forget(id) {
+    this.state.delete(id)
+    for (const [key, a] of this.active) {
+      if (a.device !== id) continue
+      a.cleared = this.now()
+      this.active.delete(key)
+      this._emit('clear', a)
+    }
+  }
+
   _st(id) {
     let s = this.state.get(id)
     if (!s) {

@@ -126,6 +126,18 @@
   .prop__line { grid-column: 1 / -1; width: 100%; height: calc(var(--u) * 34); }
 
   .drawer { display: none; }
+
+  /* facts and places of a building, floor or room */
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 8); margin: calc(var(--u) * 6) 0 calc(var(--u) * 12); }
+  .facts li { display: grid; gap: calc(var(--u) * 2); }
+  .facts span { color: var(--ink-2); font-size: calc(var(--u) * 13); }
+  .facts b { font-family: var(--num), var(--font); font-size: calc(var(--u) * 17); font-weight: 600; }
+  .places { max-height: 34cqh; overflow: hidden auto; margin-bottom: calc(var(--u) * 12); }
+  .place { width: 100%; display: flex; align-items: center; gap: calc(var(--u) * 10); min-height: calc(var(--u) * 30); padding: 0 calc(var(--u) * 8); border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+  .place:hover { background: rgba(86, 180, 240, 0.22); }
+  .place b { flex: none; width: calc(var(--u) * 44); font-family: var(--num), var(--font); color: var(--accent); }
+  .place span { flex: 1; }
+  .place small { color: var(--ink-2); font-size: calc(var(--u) * 13); }
 }
 
 @container bigviz (max-width: 1500px) {

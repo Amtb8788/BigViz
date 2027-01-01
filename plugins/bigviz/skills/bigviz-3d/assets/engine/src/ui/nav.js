@@ -38,7 +38,7 @@ export class Nav {
     this._act('home', '全景', () => this.shots.play(home), () => !!home && E.camera.shot?.id === home.id)
     this._pop('camera', '镜头', this.shots.el, () => this.shots.refresh())
     if (E.twin) this._pop('device', '设备', this._devices(), () => { this.devRows.refresh(); this.search.focus({ preventScroll: true }) })
-    if (E.building && E.twin) this._pop('floors', '楼层', this._floors(), () => this._syncFloors(), () => E.twin.interior.active)
+    if (E.twin?.interior.views.size) this._pop('floors', E.building ? '楼层' : '楼栋', this._floors(), () => this._syncFloors(), () => E.twin.interior.active)
     this._pop('sun', E.building ? '施工进度' : '时间天气', this._time())
     if (walk) this._act('walk', '漫游', () => (E.camera.mode === 'walk' ? E.camera.free() : this.shots.play(walk)), () => E.camera.mode === 'walk')
     this._act('auto', '自动巡游', () => this.hud.toggleAuto(), () => E.director.auto)
@@ -94,14 +94,25 @@ export class Nav {
 
   _syncFloors() {
     const I = this.E.twin.interior
+    const site = !I.views.values().next().value.finished
     const n = I.builtFloors()
-    const key = `${n}/${I.active ? I.floor : '-'}`
+    const key = `${n}/${I.active ? `${I.view.id}${I.floor}` : '-'}`
     if (key === this.floorKey) return
     this.floorKey = key
+    if (!site) return this._syncBuildings()
     if (!n) return this.floorBox.replaceChildren(h('p.empty', { text: '还没有建好的楼层' }))
     fill(this.floorBox,
       h('div.floors', {}, ...Array.from({ length: n }, (_, i) => h(`button.chip${I.active && I.floor === i ? '.is-on' : ''}`, { onclick: () => I.enter(i) }, `${i + 1} 层`))),
       I.active ? h('button.btn', { onclick: () => I.exit() }, icon('close'), '回到室外') : null)
+  }
+
+  _syncBuildings() {
+    const T = this.E.twin
+    const I = T.interior
+    const go = (id) => { this.pops.close(); this.E.director.stopAuto(); T.open(id) }
+    fill(this.floorBox,
+      h('div.blds', {}, ...I.buildings().map((b) => h(`button.bld${I.active && I.view.id === b.id ? '.is-on' : ''}`, { onclick: () => go(b.id) }, h('b', { text: b.name }), h('span', { text: `${b.floors} 层` })))),
+      I.active ? h('button.btn', { onclick: () => T.leave() }, icon('close'), '回到室外') : h('p.pop__hint', { text: '也可以直接点场景里的楼' }))
   }
 
   // ---- time, weather, playback
@@ -167,7 +178,7 @@ export class Nav {
     const follow = E.camera.shot?.type === 'follow' ? E.camera.shot.name : ''
     this.status.textContent = D.playing ? `正在播放：${D.board.name}`
       : E.camera.mode === 'walk' ? 'WASD 走动，按住鼠标拖动转头，Esc 退出'
-        : I?.active ? `正在查看 ${I.floor + 1} 层，Esc 回到室外`
+        : I?.active ? (I.mode === 'stack' ? `${I.view.name}：点一层进去，Esc 回到室外` : `正在查看 ${I.floor + 1} 层，Esc 返回`)
           : D.auto ? '自动巡游中，拖动画面可停止' : follow ? `正在跟随：${follow}` : ''
     this.el.classList.toggle('is-playing', D.playing)
   }

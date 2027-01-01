@@ -86,6 +86,10 @@
   .overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .bubble, .tag { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; font-size: calc(var(--u) * 13); }
   .bubble { padding: calc(var(--u) * 4) calc(var(--u) * 10); background: rgba(240, 249, 255, 0.94); color: #10304c; border-radius: 3px; }
+  /* names on an open building */
+  .pl { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: auto; padding: calc(var(--u) * 2) calc(var(--u) * 8); font-size: calc(var(--u) * 13); line-height: 1.35; color: var(--ink); background: rgba(5, 20, 40, 0.72); border: 1px solid var(--line); }
+  .pl:hover, .pl.is-hot { background: rgba(40, 146, 214, 0.85); border-color: var(--accent); }
+  .pl.is-floor { font-size: calc(var(--u) * 12); padding: 0 calc(var(--u) * 7); }
   .tag { padding: calc(var(--u) * 2) calc(var(--u) * 9); background: rgba(5, 20, 40, 0.86); border-bottom: 2px solid var(--tone, var(--accent)); font-family: var(--num), var(--font); }
   .caption { position: absolute; left: 6cqw; bottom: 14cqh; display: grid; gap: 4px; padding: 14px 40px 14px 24px; pointer-events: none; background: linear-gradient(90deg, rgba(5, 24, 48, 0.82), transparent); }
   .caption b { font-size: clamp(22px, 2.6cqw, 64px); }

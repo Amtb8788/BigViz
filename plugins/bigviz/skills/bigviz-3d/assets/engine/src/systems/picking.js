@@ -25,10 +25,16 @@ export class Picker {
     })
   }
 
-  pick(ev) {
+  /** ray from the camera through a pointer event */
+  rayAt(ev) {
     const r = this.stage.canvas.getBoundingClientRect()
     this.mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
     this.ray.setFromCamera(this.mouse, this.stage.camera)
+    return this.ray
+  }
+
+  pick(ev) {
+    this.rayAt(ev)
     this.lastHit = null
     // overlays (twin device markers) are tested first: they draw on top
     const pre = this.prePick?.(this.ray)

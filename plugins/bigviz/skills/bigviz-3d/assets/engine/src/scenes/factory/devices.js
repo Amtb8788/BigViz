@@ -3,6 +3,7 @@
 // registerPrefab). Alarm rules: vibration RMS >= 7.1 mm/s, AGV battery <= 20 %, compressed
 // air <= 0.55 MPa (warn 0.6).
 
+import { indoorDevices } from './floors.js'
 import { DEVICE_TYPES } from '../../twin/devices.js'
 import { PRESS } from './layout.js'
 
@@ -89,7 +90,7 @@ export const SCENE_DEVICES = {
     { id: 'zone.gateW', name: '西大门', x: -99, z: 0 }
   ],
   devices: [
-    ...press, ...robots, ...agvs,
+    ...press, ...robots, ...agvs, ...indoorDevices,
     { id: 'gps-fl1', type: 'vehicleGps', name: '叉车 FL-01', attachTo: 'fl-1', offset: [0, 2.8, 0] },
     { id: 'gps-fl2', type: 'vehicleGps', name: '叉车 FL-02', attachTo: 'fl-2', offset: [0, 2.8, 0] },
     { id: 'gps-fl3', type: 'vehicleGps', name: '叉车 FL-03', attachTo: 'fl-3', offset: [0, 2.8, 0] },

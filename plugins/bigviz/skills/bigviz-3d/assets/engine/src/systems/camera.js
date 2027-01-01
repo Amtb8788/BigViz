@@ -38,6 +38,8 @@ export class CameraManager {
     this.shotT = 0
     this.blend = null
     this.mode = 'free'
+    /** highest point the free orbit may look at (raised for tall buildings taken apart) */
+    this.targetTop = cfg.targetTop ?? 40
     this.colliders = cfg.colliders || []
     this.pose = { pos: camera.position.clone(), look: new THREE.Vector3(), fov: camera.fov }
     this.walk = { yaw: 0, pitch: -0.05, keys: new Set(), pos: new THREE.Vector3() }
@@ -323,7 +325,7 @@ export class CameraManager {
     const b = this.cfg.bounds
     c.target.x = clamp(c.target.x, -b.x, b.x)
     c.target.z = clamp(c.target.z, -b.z, b.z)
-    c.target.y = clamp(c.target.y, 0, 40)
+    c.target.y = clamp(c.target.y, 0, this.targetTop)
     c.update()
     this._collide(this.camera.position, 1.6)
     this.pose.pos.copy(this.camera.position)

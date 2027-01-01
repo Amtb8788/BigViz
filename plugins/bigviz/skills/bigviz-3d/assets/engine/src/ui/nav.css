@@ -64,6 +64,32 @@
   .board b { font-weight: 600; }
   .board small { font-size: calc(var(--u) * 13); color: var(--ink-2); }
   .rec { width: calc(var(--u) * 10); height: calc(var(--u) * 10); border-radius: 50%; background: var(--crit); }
+
+  /* buildings to choose from */
+  .blds { display: grid; grid-template-columns: repeat(2, minmax(calc(var(--u) * 170), 1fr)); gap: calc(var(--u) * 6); max-height: 50cqh; overflow: auto; }
+  .bld { display: flex; justify-content: space-between; gap: calc(var(--u) * 14); padding: calc(var(--u) * 8) calc(var(--u) * 12); border: 1px solid var(--line); background: rgba(58, 132, 196, 0.12); text-align: left; }
+  .bld b { font-weight: 400; }
+  .bld span { color: var(--ink-2); }
+  .bld:hover { background: rgba(86, 180, 240, 0.28); }
+  .bld.is-on { border-color: var(--accent); background: rgba(40, 146, 214, 0.5); }
+  .pop__hint { margin-top: calc(var(--u) * 10); color: var(--ink-2); font-size: calc(var(--u) * 13); }
+
+  /* floors of the open building, beside the left column */
+  .lv { position: absolute; z-index: 4; left: calc(var(--u) * 32 + var(--col)); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 158); max-height: 72cqh; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-top: 2px solid var(--accent); }
+  .lv h2 { padding: calc(var(--u) * 9) calc(var(--u) * 12) calc(var(--u) * 7); font-size: calc(var(--u) * 15); font-weight: 600; }
+  .lv__list { overflow: hidden auto; }
+  .lv button { width: 100%; display: flex; align-items: center; gap: calc(var(--u) * 8); min-height: calc(var(--u) * 27); padding: 0 calc(var(--u) * 12); border: 0; background: none; color: var(--ink-2); text-align: left; font-size: calc(var(--u) * 13); }
+  .lv button b { flex: none; width: calc(var(--u) * 30); font-family: var(--num), var(--font); color: var(--ink); }
+  .lv button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv button:hover { background: rgba(86, 180, 240, 0.22); color: var(--ink); }
+  .lv button.is-on { background: rgba(40, 146, 214, 0.55); color: #fff; }
+  .lv .ic { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
+  .lv .lv__all { border-bottom: 1px solid var(--line); }
+  .lv .lv__out { min-height: calc(var(--u) * 34); border-top: 1px solid var(--line); color: var(--accent); }
+  .no-left .lv { left: calc(var(--u) * 20); }
+  /* floor names on the picture start right of the list */
+  .overlay { --lv-end: calc(var(--u) * 198 + var(--col)); }
+  .no-left .overlay { --lv-end: calc(var(--u) * 186); }
 }
 
 @container bigviz (max-width: 1500px) {
@@ -75,6 +101,9 @@
 }
 @container bigviz (max-width: 1099px) {
   .bigviz {
+    .lv, .no-left .lv { left: 46px; width: auto; }
+    .overlay, .no-left .overlay { --lv-end: 0px; }
+    .lv h2, .lv__f:not(.lv__all) span { display: none; }
     .no-header .pop--set { right: calc(var(--u) * 10); }
     .pop--set { right: calc(var(--u) * 10); top: calc(var(--u) * 50); width: min(calc(var(--u) * 430), 100cqw - 20px); }
   }

@@ -3,6 +3,7 @@
 // Data only; the prefabs live next to this file.
 
 import { registerPrefab } from '../../prefabs/index.js'
+import { indoorOf } from './floors.js'
 import { BOARD, PAVE_Y, BLD, GATES, RAMPS, LAKE, terrain, ground, roads, localSize, CAMERA_BOUNDS } from './layout.js'
 import { parkTower, parkLab, parkCanteen, parkApartment, homeMats } from './buildings.js'
 import { smartPole, bikeDock, metroExit, parkSign, flagpoles, bikeLane } from './furniture.js'
@@ -26,8 +27,8 @@ const LOOK = {
 }
 const PREFAB = { tower: 'parkTower', lab: 'parkLab', canteen: 'parkCanteen', apartment: 'parkApartment' }
 const buildings = Object.entries(BLD).map(([id, b]) => ({
-  id: `bld-${id}`, prefab: PREFAB[b.kind], name: b.name, x: b.x, y: PAVE_Y, z: b.z, ry: b.ry, params: { ...localSize(b), floors: b.floors, ...LOOK[id] },
-  solid: true, info: { role: `${b.floors} 层`, ring: Math.max(b.w, b.d) * 0.6 }
+  id: `bld-${id}`, prefab: PREFAB[b.kind], name: b.name, x: b.x, y: PAVE_Y, z: b.z, ry: b.ry, params: { ...localSize(b), floors: b.kind === 'apartment' ? b.floors - 1 : b.floors, ...LOOK[id] },
+  solid: true, indoor: indoorOf(id, LOOK[id]), info: { role: `${b.floors} 层`, ring: Math.max(b.w, b.d) * 0.6 }
 }))
 
 const structures = [

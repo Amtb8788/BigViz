@@ -33,6 +33,10 @@ export class MockAdapter extends BaseAdapter {
     this.gens.push({ d, props, topic: `${this.prefix}/${d.id}/telemetry` })
   }
 
+  removeDevice(id) {
+    this.gens = this.gens.filter((g) => g.d.id !== id)
+  }
+
   async connect() {
     this._setStatus('open')
   }
@@ -123,7 +127,7 @@ export class MockAdapter extends BaseAdapter {
 
   /** made-up alarms of a past day, so demo charts have a history: same seed + day = same list */
   backfill(day) {
-    const props = this.gens.flatMap((g) => g.props).filter((p) => p.spec.warn != null || p.spec.warnLow != null)
+    const props = this.gens.filter((g) => !g.d.local).flatMap((g) => g.props).filter((p) => p.spec.warn != null || p.spec.warnLow != null)
     if (!props.length) return []
     const rng = createRng(hashSeed(`${this.seed}:past:${day}`))
     const out = []
